@@ -1,0 +1,24 @@
+# The pictures of the game carousel, one line per set in the order of
+# cps_sets (cps1/cps_games.h): the title screen of each game, from the frames
+# tools/carousel_frames.sh takes. The frame is the 384x224 raster, or for an
+# upright game the picture turned upright (--view upright, 224x384).
+#
+# name     frame                        x0  y0   x1   y1  [vertical]
+ghouls     ghouls/frame_03200.ppm        0   0  384  224
+strider    strider/frame_00400.ppm       0   0  384  224
+forgottn   forgottn/frame_00750.ppm      0   0  384  224
+dynwar     dynwar/frame_01150.ppm        0   0  384  224
+willow     willow/frame_03350.ppm        0   0  384  224
+unsquad    unsquad/frame_00450.ppm       0   0  384  224
+ffight     ffight/frame_05100.ppm        0   0  384  224
+msword     msword/frame_00800.ppm        0   0  384  224
+mtwins     mtwins/frame_00950.ppm        0   0  384  224
+nemo       nemo/frame_01350.ppm          0   0  384  224
+cawing     cawing/frame_01600.ppm        0   0  384  224
+g3wonders  3wonders/frame_01550.ppm      0   0  384  224
+kod        kod/frame_01200.ppm           0   0  384  224
+captcomm   captcomm/frame_01250.ppm      0   0  384  224
+knights    knights/frame_01500.ppm       0   0  384  224
+g1941      1941/frame_01300.ppm          0   0  224  384  vertical
+mercs      mercs/frame_05800.ppm         0   0  224  384  vertical
+varth      varth/frame_01250.ppm         0   0  224  384  vertical

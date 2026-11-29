@@ -16,7 +16,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 ## v0.1
 
 - First release, with 18 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs* and *Varth*.
-- One binary for all games: the games found on the SD card are offered in a list, and the game played last starts after ten seconds.
+- One binary for all games: the games found on the SD card are shown in a carousel with the title screen of each game, and the game played last starts after ten seconds. In pico-bootLoader's attract mode the carousel runs on to the game that is about to start.
 - The full 384-pixel-wide picture of the arcade board, stretched to the width of the screen.
 - The vertical games (*1941*, *Mercs*, *Varth*) are shown upright. *Tate mode* in the settings menu shows them for a monitor turned on its side.
 - Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire.

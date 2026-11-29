@@ -112,6 +112,8 @@ add_executable(${projectname}
     ${CPS_M68K_SRC}
     DefaultSS444.c
     DefaultSS555.c
+    carousel_art.c
+    pico_shared/carousel.cpp
 )
 
 # The picture is 384x224: the HSTX driver takes a framebuffer that wide and
