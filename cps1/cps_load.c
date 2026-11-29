@@ -1,0 +1,236 @@
+/*
+ * Loading a set: the ROM files into their regions as MAME's ROM loader puts
+ * them (capcom/cps1.cpp's ROM_START blocks, license BSD-3-Clause, Paul
+ * Leaman), then the parts the machine runs from.
+ *
+ *   - The 68000's program: the region as MAME has it before its byte order is
+ *     fixed (big-endian words: ROM_LOAD16_BYTE a byte every 2,
+ *     ROM_LOAD16_WORD as it is, ROM_LOAD16_WORD_SWAP each pair swapped),
+ *     made 16-bit words in the host's order.
+ *   - The graphics: ROM_LOAD64_WORD puts 2 bytes, ROM_LOAD64_BYTE 1, of every
+ *     8; 8 bytes are a row of 16 pixels in four bit planes: bytes 0-3 the
+ *     left 8 pixels, bytes 4-7 the right 8, the pen's bit 3 in byte 3 down
+ *     to bit 0 in byte 0, the leftmost pixel in bit 7 (MAME's cps1_layout*:
+ *     planes 24, 16, 8, 0). Each group of 4 bytes becomes, in place, a
+ *     32-bit word of 8 pixels, 4 bits each, the leftmost in the low nibble.
+ *     An 8x8 tile is 8 rows of 8 bytes (the left or the right half of each:
+ *     its gfx set), a 16x16 one 16 rows, a 32x32 one 32 rows of 16 bytes.
+ *   - The Z80's region with ROM_CONTINUE, and the OKI6295's samples, as they
+ *     are.
+ *
+ * All the regions are allocated at once and filled in one pass over the
+ * set's files; a file that is not placed as it is (the interleaved ones,
+ * ROM_CONTINUE) is inflated into a staging buffer and spread from there.
+ */
+#include "cps_internal.h"
+
+#include <stdlib.h>
+
+typedef struct
+{
+    const cps_set_info_t *s;
+    uint8_t *region[CPS_R_COUNT];
+    uint32_t size[CPS_R_COUNT];
+    uint8_t *stage;
+    uint32_t stage_size;
+    int staged; /* the file in the staging buffer, or -1 */
+    int failed;
+} load_ctx_t;
+
+/* where a file goes: straight into its region, or the staging buffer */
+static int direct(const cps_romfile_t *f)
+{
+    return (f->kind == CPS_LD_BYTE || f->kind == CPS_LD_16WORD) && f->len1 == f->size;
+}
+
+/* the bytes of the region a file reaches, past its offset */
+static uint32_t span(const cps_romfile_t *f)
+{
+    switch (f->kind)
+    {
+    case CPS_LD_16BYTE:
+        return 2 * f->size - 1;
+    case CPS_LD_64WORD:
+        return 4 * f->size - 6;
+    case CPS_LD_64BYTE:
+        return 8 * f->size - 7;
+    default:
+        return f->len1;
+    }
+}
+
+static uint8_t *dest(void *arg, int i)
+{
+    load_ctx_t *c = (load_ctx_t *)arg;
+    const cps_romfile_t *f = &c->s->files[i];
+    uint8_t *r = c->region[f->region];
+    c->staged = -1;
+    if (!r)
+        return NULL;
+    if (f->offset + span(f) > c->size[f->region] ||
+        (f->len1 < f->size && f->cont + (f->size - f->len1) > c->size[f->region]))
+    {
+        c->failed = 1; /* a table error: the file does not fit the region */
+        return NULL;
+    }
+    if (direct(f))
+        return r + f->offset;
+    if (f->size > c->stage_size)
+    {
+        c->failed = 1;
+        return NULL;
+    }
+    c->staged = i;
+    return c->stage;
+}
+
+/* a staged file into its region */
+static void done(void *arg, int i)
+{
+    load_ctx_t *c = (load_ctx_t *)arg;
+    if (c->staged != i)
+        return;
+    const cps_romfile_t *f = &c->s->files[i];
+    uint8_t *r = c->region[f->region] + f->offset;
+    const uint8_t *s = c->stage;
+    const uint32_t n = f->size;
+    switch (f->kind)
+    {
+    case CPS_LD_BYTE: /* with ROM_CONTINUE */
+        memcpy(r, s, f->len1);
+        memcpy(c->region[f->region] + f->cont, s + f->len1, n - f->len1);
+        break;
+    case CPS_LD_16BYTE:
+        for (uint32_t k = 0; k < n; k++)
+            r[2 * k] = s[k];
+        break;
+    case CPS_LD_16WORD_SWAP:
+        for (uint32_t k = 0; k + 1 < n; k += 2)
+        {
+            r[k] = s[k + 1];
+            r[k + 1] = s[k];
+        }
+        break;
+    case CPS_LD_64WORD:
+        for (uint32_t k = 0; k + 1 < n; k += 2)
+        {
+            r[4 * k] = s[k];
+            r[4 * k + 1] = s[k + 1];
+        }
+        break;
+    case CPS_LD_64BYTE:
+        for (uint32_t k = 0; k < n; k++)
+            r[8 * k] = s[k];
+        break;
+    }
+    c->staged = -1;
+}
+
+/* 8 bits of a plane, the leftmost pixel in bit 7, spread to bit 0 of 8
+ * nibbles, the leftmost in the low one */
+static uint32_t spread_bits(unsigned b)
+{
+    uint32_t w = 0;
+    for (int x = 0; x < 8; x++)
+        if (b & (0x80u >> x))
+            w |= 1u << (4 * x);
+    return w;
+}
+
+/* the graphics, each group of 4 bytes (planes 0-3) to a word of 8 pixels, in
+ * place */
+static void decode_gfx(uint8_t *g, uint32_t size)
+{
+    uint32_t lut[256];
+    for (unsigned b = 0; b < 256; b++)
+        lut[b] = spread_bits(b);
+    uint32_t *w = (uint32_t *)g;
+    for (uint32_t k = 0; k < size / 4; k++)
+    {
+        const uint8_t *p = g + 4 * k;
+        w[k] = lut[p[0]] | lut[p[1]] << 1 | lut[p[2]] << 2 | lut[p[3]] << 3;
+    }
+}
+
+cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
+                     void (*free_fn)(void *), const uint8_t **parts, uint32_t *part_sizes)
+{
+    const cps_set_info_t *s = &cps_sets[set];
+    const cps_hw_t *hw = &s->hw[v];
+    load_ctx_t c;
+    memset(&c, 0, sizeof(c));
+    c.s = s;
+    c.staged = -1;
+    for (int p = 0; p < CPS_P_COUNT; p++)
+    {
+        parts[p] = NULL;
+        part_sizes[p] = 0;
+    }
+    const cps_files_t want = cps_variant_files(set, v);
+    cps_files_t got = 0;
+
+    /* the largest file placed through the staging buffer */
+    for (int i = 0; i < s->nfiles; i++)
+        if ((want >> i & 1) && !direct(&s->files[i]) && s->files[i].size > c.stage_size)
+            c.stage_size = s->files[i].size;
+
+    static const uint8_t region_part[CPS_R_COUNT] = {
+        [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX, [CPS_R_AUDIO] = CPS_P_AUDIO,
+        [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = 0xff,
+    };
+    for (int r = 0; r < CPS_R_COUNT; r++)
+    {
+        c.size[r] = hw->region_size[r];
+        if (!c.size[r] || region_part[r] == 0xff)
+            continue;
+        c.region[r] = (uint8_t *)alloc(c.size[r]);
+        if (!c.region[r])
+            goto fail;
+        memset(c.region[r], (hw->erase_ff >> r & 1) ? 0xff : 0x00, c.size[r]);
+    }
+    if (c.stage_size)
+    {
+        c.stage = (uint8_t *)alloc(c.stage_size);
+        if (!c.stage)
+            goto fail;
+    }
+
+    got = cps_load_files(set, want, io, dir, dest, done, &c);
+    if (c.stage)
+        free_fn(c.stage);
+    c.stage = NULL;
+    if (c.failed)
+        goto fail;
+    if (got != want)
+        goto out;
+
+    /* the program: big-endian words to the host's order */
+    {
+        uint8_t *p = c.region[CPS_R_MAIN];
+        for (uint32_t k = 0; k + 1 < c.size[CPS_R_MAIN]; k += 2)
+        {
+            const uint8_t t = p[k];
+            p[k] = p[k + 1];
+            p[k + 1] = t;
+        }
+    }
+    decode_gfx(c.region[CPS_R_GFX], c.size[CPS_R_GFX]);
+
+    for (int r = 0; r < CPS_R_COUNT; r++)
+        if (c.region[r])
+        {
+            parts[region_part[r]] = c.region[r];
+            part_sizes[region_part[r]] = c.size[r];
+        }
+    return got;
+
+fail:
+    got = 0;
+out:
+    if (c.stage)
+        free_fn(c.stage);
+    for (int r = 0; r < CPS_R_COUNT; r++)
+        if (c.region[r])
+            free_fn(c.region[r]);
+    return got;
+}

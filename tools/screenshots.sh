@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Makes the screenshots of the README (docs/screenshots/*.png) from your own
+# ROM set with the host harness:
+#
+#   hosttest/build.sh
+#   tools/screenshots.sh <romroot>      # the folder with GHOULS, STRIDER, ...
+#
+# Ghouls'n Ghosts: the intro and the title of the attract mode, then the game
+# played with scripted input (a coin, start, then mostly right, attacking and
+# jumping). The other games: one picture of the same scripted play (a coin
+# at frame 2400, start at 2500, play from 2600). The 384x224 picture as the
+# display shows it, 640x448 (hosttest/ppm2png.py --board); the vertical games'
+# upright view, 224x384, as 374x480. The frames were chosen with each game's
+# first version (cps1/cps_gen.h).
+#
+# From pico-robocop2's tools/screenshots.sh.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROMROOT=${1:?usage: tools/screenshots.sh <romroot>}
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+mkdir -p docs/screenshots
+./hosttest/cps_host "$ROMROOT" ghouls 3301 60 "$OUT/attract" > /dev/null 2>&1
+./hosttest/cps_host "$ROMROOT" ghouls 2881 60 "$OUT/play" --coin 1100 --start 1200 --play 1300 > /dev/null 2>&1
+shot() { # <run> <frame> <name>
+  local f
+  f=$(printf '%s/%s/frame_%05d' "$OUT" "$1" "$2")
+  python3 hosttest/ppm2png.py --board "$f.ppm" > /dev/null
+  mv "$f.png" "docs/screenshots/$3.png"
+}
+shot attract 1500 ghouls-intro
+shot attract 3300 ghouls-title
+shot play 1800 ghouls-graveyard
+shot play 2400 ghouls-platforms
+# <set> <frame>: a picture of each other game's play
+for gf in strider:3200 forgottn:3200 dynwar:3000 willow:3400 unsquad:3600 ffight:3200 msword:3400 \
+          mtwins:3400 nemo:3600 cawing:3600 3wonders:3600 kod:3600 captcomm:3200 knights:3800; do
+  g=${gf%%:*}
+  f=${gf##*:}
+  ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 200 "$OUT/$g" --coin 2400 --start 2500 --play 2600 > /dev/null 2>&1
+  shot "$g" "$f" "$g"
+done
+# the vertical games, upright
+for gf in 1941:3300 mercs:2850 varth:3000; do
+  g=${gf%%:*}
+  f=${gf##*:}
+  ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 150 "$OUT/$g" --coin 2400 --start 2500 --play 2600 --view upright \
+    > /dev/null 2>&1
+  shot "$g" "$f" "$g"
+done
+ls -l docs/screenshots

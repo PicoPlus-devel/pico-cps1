@@ -1,0 +1,328 @@
+# pico-cps1
+
+**pico-cps1** is an emulator of Capcom's CP System arcade board (CPS1, 1988-1995) for RP2350-based microcontroller boards with PSRAM, with video and audio over HDMI. It runs 18 games of the board, from **Ghouls'n Ghosts** (Daimakaimura, 1988) to **Varth** (1992), each in its MAME versions, the vertical shooters among them shown upright; see [Game data](#game-data). The rest of the CPS1 library is planned. One binary holds all games: the board offers those found on the SD card in a list. It emulates the board: the 68000 main CPU at 10 MHz, the CPS-A and CPS-B custom chips with their three scrolling tile layers, 256 sprites in blocks of 16x16 tiles, the layer priorities and the palette with its brightness, and the sound board, a Z80 with a Yamaha YM2151 and an OKI MSM6295. The emulation is based on the cps1 driver of [MAME](https://www.mamedev.org/), the 68000 core [Musashi](https://github.com/kstenerud/Musashi), and MAME's Z80, YM2151 and MSM6295 emulations.
+
+It runs on the [Adafruit Fruit Jam](https://www.adafruit.com/product/6200), the [Pimoroni Pico Plus 2](https://shop.pimoroni.com/products/pimoroni-pico-plus-2?variant=42092668289107) with the Adafruit DVI breakout, the [Murmulator M2](https://murmulator.ru), the [Adafruit Feather RP2350 with HSTX Port](https://www.adafruit.com/product/6130) with PSRAM, the [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroPython/PICO/RP2040-PICO-PC/) with a Pimoroni Pico Plus 2, the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3), and the [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) with PSRAM; see [Supported hardware](#supported-hardware).
+
+It uses the same menu, display, audio and controller framework as this family of emulators:
+
+- NES: [pico-infonesPlus](https://github.com/PicoPlus-devel/pico-infonesPlus)
+- Super Nintendo: [pico-snesPlus](https://github.com/PicoPlus-devel/pico-snesPlus)
+- Sega Master System / Game Gear: [pico-smsplus](https://github.com/PicoPlus-devel/pico-smsplus)
+- Game Boy / Game Boy Color: [pico-peanutGB](https://github.com/PicoPlus-devel/pico-peanutGB)
+- Sega Mega Drive / Genesis: [pico-genesisPlus](https://github.com/PicoPlus-devel/pico-genesisPlus)
+- OutRun: [pico-outrun](https://github.com/PicoPlus-devel/pico-outrun)
+- 1943 and 1943 Kai: [pico-1943](https://github.com/PicoPlus-devel/pico-1943)
+- Salamander and Lifeforce: [pico-salamander](https://github.com/PicoPlus-devel/pico-salamander)
+- Double Dragon and Double Dragon II: [pico-ddragon](https://github.com/PicoPlus-devel/pico-ddragon)
+- Contra: [pico-contra](https://github.com/PicoPlus-devel/pico-contra)
+- Rastan: [pico-rastan](https://github.com/PicoPlus-devel/pico-rastan)
+- Teenage Mutant Ninja Turtles and M.I.A.: [pico-tmnt](https://github.com/PicoPlus-devel/pico-tmnt)
+- Golden Axe, Altered Beast and other System 16 games: [pico-system16](https://github.com/PicoPlus-devel/pico-system16)
+- RoboCop: [pico-robocop](https://github.com/PicoPlus-devel/pico-robocop)
+- RoboCop 2: [pico-robocop2](https://github.com/PicoPlus-devel/pico-robocop2)
+- Phoenix: [pico-phoenix](https://github.com/PicoPlus-devel/pico-phoenix)
+- Moon Cresta: [pico-mooncresta](https://github.com/PicoPlus-devel/pico-mooncresta)
+- Pac-Man, Galaga, 1942 and other games: [pico-galagino](https://github.com/PicoPlus-devel/pico-galagino)
+
+**The ROM sets are not included and must be supplied by the user.** They are copyright Capcom and are not distributed with this project.
+
+The emulator can also be started from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), where it appears in the Arcade category.
+
+***
+
+## Getting started
+
+1. **Flash the emulator.** Download the `.uf2` for your board from the [Releases](https://github.com/PicoPlus-devel/pico-cps1/releases) page; the table under [Supported hardware](#supported-hardware) gives the file name for each board. Hold BOOTSEL, connect the board over USB, and copy the `.uf2` onto the `RP2350` drive that appears.
+2. **Prepare the SD card.** Format a microSD card as FAT32 (recommended) or exFAT. The board creates the folder `/roms/arcade` the first time it starts with the card inserted.
+3. **Copy the ROM sets.** Copy each game's MAME zip into a folder of its own in `/roms/arcade`, named after the zip in capitals: `ffight.zip` into `/roms/arcade/FFIGHT`, `ghouls.zip` into `/roms/arcade/GHOULS`, and so on, with a card reader or through [USB drive mode](#usb-drive-mode). The ROM sets are not part of this project, and holding the rights to them is the user's responsibility; [Game data](#game-data) lists the games and folders, and describes which versions are accepted and how the files are recognised.
+4. **Play.** Insert the card and power on the board. When more than one game is on the card, choose one with **UP** and **DOWN** and start it with **A** or **START**; after ten seconds the game played last starts. Loading a game takes a few seconds; the board then runs the game's own power-on test. Press **SELECT** to insert a coin and **START** to start a game. Quitting a game from the settings menu returns to the list.
+
+***
+
+## Screenshots
+
+The games as the emulator draws them. The pictures were captured with the [host test harness](#host-test-harness), which runs the same emulation as the firmware, and are shown as the display shows them: the 384 x 224 picture stretched to 640 x 448, and the vertical games' upright 224 x 384 picture to 374 x 480. `tools/screenshots.sh` makes them again from your own ROM set.
+
+<table>
+  <tr>
+    <td><img width="320" alt="Ghouls'n Ghosts: Arthur and the princess in the castle, in the introduction of the attract mode" src="docs/screenshots/ghouls-intro.png" /></td>
+    <td><img width="320" alt="Ghouls'n Ghosts: the title screen" src="docs/screenshots/ghouls-title.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Ghouls'n Ghosts: Arthur in the graveyard of the first stage, a scythe-wielding reaper on the left" src="docs/screenshots/ghouls-graveyard.png" /></td>
+    <td><img width="320" alt="Ghouls'n Ghosts: Arthur jumping between platforms with skulls in the first stage" src="docs/screenshots/ghouls-platforms.png" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img width="320" alt="Strider: Hiryu among the golden domes of the first stage" src="docs/screenshots/strider.png" /></td>
+    <td><img width="320" alt="Forgotten Worlds: the soldier with his satellite under the stars and a moon" src="docs/screenshots/forgottn.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Dynasty Wars: the riders on the battlefield of the first stage" src="docs/screenshots/dynwar.png" /></td>
+    <td><img width="320" alt="Willow: the forest of the first stage" src="docs/screenshots/willow.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="U.N. Squadron: a fighter over the desert base of the first stage" src="docs/screenshots/unsquad.png" /></td>
+    <td><img width="320" alt="Final Fight: Cody in the streets of Metro City" src="docs/screenshots/ffight.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Magic Sword: the hero on a castle bridge" src="docs/screenshots/msword.png" /></td>
+    <td><img width="320" alt="Mega Twins: the twins among the trees of the first stage" src="docs/screenshots/mtwins.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Nemo: a train ride through the town in the clouds" src="docs/screenshots/nemo.png" /></td>
+    <td><img width="320" alt="Carrier Air Wing: a squadron over the clouds" src="docs/screenshots/cawing.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Three Wonders: Midnight Wanderers, the first stage" src="docs/screenshots/3wonders.png" /></td>
+    <td><img width="320" alt="The King of Dragons: the fighter in the forest of the first stage" src="docs/screenshots/kod.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="320" alt="Captain Commando: the first stage in the city" src="docs/screenshots/captcomm.png" /></td>
+    <td><img width="320" alt="Knights of the Round: Arthur in the village of the first stage" src="docs/screenshots/knights.png" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td><img width="187" alt="1941: Counter Attack: the P-38 over the sea, upright" src="docs/screenshots/1941.png" /></td>
+    <td><img width="187" alt="Mercs: the mercenary on the beach of the first stage, upright" src="docs/screenshots/mercs.png" /></td>
+    <td><img width="187" alt="Varth: the fighter over the ruined city, upright" src="docs/screenshots/varth.png" /></td>
+  </tr>
+</table>
+
+***
+
+## Status and limitations
+
+> [!NOTE]
+> This is work in progress. The games run with sound on the Adafruit Fruit Jam; the other boards need more testing. The rest of the CPS1 library is planned: the quiz games and Pang! 3, the Street Fighter II games, Mega Man and the games with the QSound board.
+
+Worth knowing before you start:
+
+- **PSRAM is required, 8 MB.** A game's data, between 3.3 and 5.6 MB, is built in PSRAM each time it starts, next to the board's 192 KB of graphics RAM. A board without PSRAM shows a screen that says so.
+- **The picture is 384 x 224 pixels**, wider than the 320 x 240 picture of the other emulators of this family. It is stretched to the full width of the 640 x 480 HDMI output, every three pixels shown as five, and each line is shown twice, with a black border of 16 lines above and below. The menus keep the 320 x 240 picture.
+- **The vertical games are shown upright.** 1941, Mercs and Varth were played on a monitor turned on its side; their picture is shown upright, 224 x 384 pixels, in the middle of the display: every three pixels across shown as five and the 384 rows scaled to the 480 lines, which keeps the shape of the arcade picture. *Tate mode* in the settings menu shows it for a monitor turned on its side instead: *Bottom left* for a monitor turned clockwise, *Bottom right* for one turned counterclockwise, both at the full size of the display.
+- **The games run at 60 Hz**, the refresh rate of the HDMI output, one frame of the arcade board per frame of the display. The arcade board runs at 59.64 Hz, so the games run about 0.6% faster than in the arcade. The sound chips keep their pitch.
+- **When a stage is set up, a few pictures can be left out.** A game that copies a stage's map into the graphics RAM over a few frames is drawn every other picture for about half a second, while the game and its sound keep running at full speed. Each picture is drawn behind the display's beam, so it is never shown half drawn.
+- **Busy scenes can be drawn at half rate.** In the heaviest scenes, such as the fights of Final Fight and Knights of the Round and the busiest parts of the vertical games, every other picture is drawn, for up to some twenty seconds; the game and its sound keep running at full speed.
+- **Some games are silent in their attract mode** until the demonstration play, as on the arcade board, or by their *Demo sounds* switch.
+- **Two players**, each with a controller. The King of Dragons and Knights of the Round can be set to three players by a DIP switch, Captain Commando to four; the third and fourth players have no controller. Ghouls'n Ghosts has a 4-way joystick, as on its cabinet: of a diagonal, the direction pressed last counts.
+- **No save states, and high scores are not kept.** A high score survives until the board is reset or powered off.
+- **The DIP switches start at MAME's defaults.** They can be changed in the settings menu; see [DIP switches](#dip-switches).
+- Development and testing take place on the host test harness and on the Adafruit Fruit Jam. The other supported boards are built by the release workflow but need more testing.
+
+***
+
+## Game data
+
+Eighteen MAME sets are supported, each in the versions listed:
+
+| Game | MAME set | SD card folder |
+| --- | --- | --- |
+| Ghouls'n Ghosts | `ghouls` (World), or its clones `ghoulsu` (USA), `daimakai` (Japan) and `daimakair` (Japan resale) | `/roms/arcade/GHOULS` |
+| Strider | `strider` (USA), or its clones `striderua` (USA, alternate), `striderj` (Japan) and `striderjr` (Japan resale) | `/roms/arcade/STRIDER` |
+| Forgotten Worlds | `forgottn` (World), or its clones `forgottnu` (USA), `lostwrld` (Japan) and `forgottnj` (Japan, Forgotten) | `/roms/arcade/FORGOTTN` |
+| Dynasty Wars | `dynwar` (USA), or its clones `dynwarj` (Japan) and `dynwarjr` (Japan resale) | `/roms/arcade/DYNWAR` |
+| Willow | `willow` (World), or its clones `willowu` (USA), `willowuo` (USA, old) and `willowj` (Japan) | `/roms/arcade/WILLOW` |
+| U.N. Squadron | `unsquad` (USA), or its clones `area88` (Japan) and `area88r` (Japan resale) | `/roms/arcade/UNSQUAD` |
+| Final Fight | `ffight` (World), or its clones `ffighta` (World, set 2), `ffightu` (USA), `ffightu1` (USA, set 2), `ffightj` (Japan) and `ffightj1` (Japan 900112) | `/roms/arcade/FFIGHT` |
+| Magic Sword | `msword` (World), or its clones `mswordr1` (World, older), `mswordu` (USA) and `mswordj` (Japan) | `/roms/arcade/MSWORD` |
+| Mega Twins | `mtwins` (World), or its clone `chikij` (Japan) | `/roms/arcade/MTWINS` |
+| Nemo | `nemo` (World), or its clones `nemor1` (World, older) and `nemoj` (Japan) | `/roms/arcade/NEMO` |
+| Carrier Air Wing | `cawing` (World), or its clones `cawingu` (USA) and `cawingj` (Japan) | `/roms/arcade/CAWING` |
+| Three Wonders | `3wonders` (World), or its clones `3wondersu` (USA) and `wonder3` (Japan) | `/roms/arcade/3WONDERS` |
+| The King of Dragons | `kod` (World), or its clones `kodu` (USA) and `kodj` (Japan) | `/roms/arcade/KOD` |
+| Captain Commando | `captcomm` (World), or its clones `captcommr1` (World, older), `captcommu` (USA) and `captcommj` (Japan) | `/roms/arcade/CAPTCOMM` |
+| Knights of the Round | `knights` (World), or its clones `knightsu` (USA) and `knightsj` (Japan) | `/roms/arcade/KNIGHTS` |
+| 1941: Counter Attack | `1941` (World), or its clones `1941r1` (World, older), `1941u` (USA) and `1941j` (Japan) | `/roms/arcade/1941` |
+| Mercs | `mercs` (World), or its clones `mercsu` (USA), `mercsur1` (USA, older) and `mercsj` (Senjou no Ookami II, Japan) | `/roms/arcade/MERCS` |
+| Varth | `varth` (World), or its clones `varthr1` (World, older), `varthu` (USA), `varthj` (Japan) and `varthjr` (Japan resale) | `/roms/arcade/VARTH` |
+
+The first complete version of a game is used, in the order of the table. The versions differ in their program ROMs; some are laid out on other ROM boards, and the Japanese ones show their Japanese titles (Daimakaimura, Lost Worlds, Area 88, Chiki Chiki Boys, Wonder 3, Senjou no Ookami II). The Japan resale versions, and all versions of Varth, run on a later board with a 12 MHz 68000. Bootlegs and hacks are not supported. MAME's merged zips take between 2.7 MB (`unsquad.zip`, `nemo.zip`) and 12.9 MB (`3wonders.zip`) on the card.
+
+Copy the set to its folder in either form:
+
+- **The zip as it is**: `ghouls.zip`. Merged, split and non-merged sets all work. In MAME's merged zip the clones are in subfolders of the archive; they are found there. A split clone set, such as `ghoulsu.zip`, needs its parent's zip, `ghouls.zip`, in the same folder.
+- **The files, unzipped.** Subfolders named after the set or its clones (`ghouls`, `daimakai`, ...), which unzipping commonly produces, are searched as well.
+
+Files are recognised by their size and CRC32, so their names do not matter, and a corrupt or different file is never loaded. The PALs of the sets are not needed.
+
+When no game is complete, the board shows a screen that says how to copy the sets and names the files a partly copied game lacks. **SELECT + START** opens the settings menu from that screen; its *USB drive mode* shows the SD card on a computer, so the ROM set can be copied to it without removing the card. After leaving the menu, the board restarts and looks for the set again.
+
+***
+
+## Supported hardware
+
+An RP2350 board with 8 MB of PSRAM is required, and video must run over HSTX. Only the seven hardware configurations below are built; the build stops with an error for RP2040 boards and for the configurations that use the bit-banged PicoDVI driver.
+
+| HW_CONFIG | Hardware | Binary |
+| --- | --- | --- |
+| 2 | [Pimoroni Pico Plus 2](https://shop.pimoroni.com/products/pimoroni-pico-plus-2?variant=42092668289107) with the [Adafruit DVI Breakout](https://www.adafruit.com/product/4984) and a microSD breakout, on a breadboard or on the [PicoNES PCB](https://github.com/PicoPlus-devel/pico_shared/blob/main/PCB/README.md). A Raspberry Pi Pico 2 has no PSRAM and cannot run the games. | `picoCPS1_AdafruitDVISD_pico2_arm.uf2` |
+| 8 | [Adafruit Fruit Jam](https://www.adafruit.com/product/6200) | `picoCPS1_AdafruitFruitJam_arm_piousb.uf2` |
+| 13 | [Murmulator M2](https://murmulator.ru) | `picoCPS1_MurmulatorM2_arm.uf2` |
+| 14 | [Adafruit Feather RP2350 with HSTX Port](https://www.adafruit.com/product/6130) with 8 MB PSRAM, TLV320DAC3100 I2S DAC and microSD breakout | `picoCPS1_AdafruitFeatherRP2350_TLV320DAC3100_arm_piousb.uf2` |
+| 15 | [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroPython/PICO/RP2040-PICO-PC/) with a Pimoroni Pico Plus 2 | `picoCPS1_OlimexPicoPC_arm.uf2` |
+| 17 | [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3) | `picoCPS1_PicoComputer3_arm.uf2` |
+| 18 | [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero), with PSRAM fitted | `picoCPS1_WaveShareRP2350PiZeroLiuPCB_arm_piousb.uf2` |
+
+Notes per configuration:
+
+- **HW_CONFIG 8**: no additional hardware is required apart from one or two USB game controllers. Button 2 switches the NeoPixel VU meter on and off.
+- **HW_CONFIG 14**: the Feather RP2350 is sold [with 8 MB PSRAM onboard](https://www.adafruit.com/product/6130) and [without PSRAM](https://www.adafruit.com/product/6000); only the variant with PSRAM, or one with an 8 MB PSRAM chip soldered on, runs the games.
+- **HW_CONFIG 15**: a board with 8 MB of PSRAM is required, with its chip select on GPIO 8 or GPIO 47. A NES or SNES controller can be connected to the UEXT connector: clock on GPIO 5, latch on GPIO 9 and data on GPIO 20.
+- **HW_CONFIG 17**: the Pico Computer 3 has 8 MB of PSRAM on the board. Up to two NES or SNES controllers and a Wii Classic controller connect to its I/O header H4; see [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) in the pico-infonesPlus readme.
+- **HW_CONFIG 18**: a PCB for the [Waveshare RP2350-PiZero](https://www.waveshare.com/rp2350-pizero.htm), designed by Liu Szuping ([szuping](https://github.com/szuping)). An 8 MB PSRAM chip has to be soldered onto the RP2350-PiZero; a board that combines it with a non-Winbond flash chip needs the [flash_config fix](https://github.com/PicoPlus-devel/pico-infonesPlus#psram-with-a-non-winbond-flash-chip) first. During play, some TVs and monitors lose the picture for a few seconds at a time, while others show it without interruption. This is a limitation of the RP2350-PiZero at 384 MHz. See [PCB with Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) in the pico-infonesPlus readme.
+- **Audio** is sent over HDMI by default. Configurations 8, 13, 14, 17 and 18 also have an I2S audio output, selected with *External Audio* in the settings menu; on the Fruit Jam, plugging in headphones selects it automatically. Configuration 2 has HDMI audio only. Configuration 15 plays the sound through HDMI and the board's audio jack at the same time.
+
+For wiring and assembly instructions, see the setup sections of the [pico-infonesPlus README](https://github.com/PicoPlus-devel/pico-infonesPlus#setup). Flashing works the same for every board: hold BOOTSEL while connecting the board over USB, then copy the `.uf2` file onto the USB drive that appears.
+
+***
+
+## Overclocking
+
+All seven configurations run at **384 MHz at 1.35 V**, as pico-salamander and pico-outrun do. The clock is fixed, and the *Overclock* entry of the settings menu is not shown. The 68000 and the drawing run on the first core; the second core feeds the display, stretching each line to its width, and runs the sound board in between, a frame behind. When a frame takes longer than the display allows, pictures are left out (see [Status and limitations](#status-and-limitations)), so the game and its sound keep their speed.
+
+Use this software at your own risk. I am not responsible in any way for damage to your board and/or connected peripherals caused by using this software or by incorrect wiring or voltages.
+
+***
+
+## SD card setup
+
+The SD card holds the ROM sets and the settings, and is required.
+
+1. **The ROM sets.** Format the card as FAT32 (recommended) or exFAT and copy each set into its folder; see [Game data](#game-data). The folders are created automatically on first start.
+2. **Settings.** Screen mode, audio output and the other options of the settings menu are stored in `/settings_ARC.dat` in the root of the card. The file is shared by all arcade games of this family. The DIP switches are kept in `/SAVES/CPS1/<folder>.DIP`, for example `/SAVES/CPS1/GHOULS.DIP`.
+
+There are no save files: the games have no save states, and high scores are not written to the card.
+
+***
+
+## USB drive mode
+
+The SD card can be handed to a computer as an ordinary USB mass storage device, so the ROM sets can be copied onto it without moving the card to a card reader.
+
+Press **SELECT + START** to open the settings menu, select **USB drive mode**, and connect the board's USB port to a computer. The card is unmounted and appears on the computer as a removable drive. Copy or delete files, then eject the drive on the computer: the card is remounted and the game resumes.
+
+**B** also leaves the screen. If no computer has claimed the drive within twenty seconds, it closes by itself. The entry is also available on the screen that reports missing game data; after leaving the menu from that screen, the board restarts and looks for the sets again.
+
+***
+
+## Controllers
+
+| Controller | What works |
+| --- | --- |
+| USB gamepad (XInput, DualShock 4 / DualSense, generic HID, 8BitDo) | Everything. Buttons are read by position; see [In-game controls](#in-game-controls). |
+| USB keyboard | Everything: the arrow keys move, **V** or **X** is button 1, **Z** or **C** button 2, **S** is Start and **A** is Coin. In the menus, Enter selects and Esc goes back. |
+| NES or SNES controller on the GPIO port | Everything. |
+| Wii Classic / SNES-Classic-mini pad (I2C port) | Everything, with the same button labels as the SNES controller. Player 1 only. |
+
+The first USB controller or keyboard, the controller on the first GPIO port and the Wii Classic controller are combined into player 1; the second USB controller and the controller on the second GPIO port into player 2.
+
+***
+
+## In-game controls
+
+The games use a joystick and two buttons for each player: button 1 is the attack or fire button, button 2 jumps or, in the shooting games, fires the special weapon (in Dynasty Wars the two buttons attack to the left and to the right). On a controller they are laid out by position, as Super Ghouls'n Ghosts has them on the SNES: the left face button is button 1 and the bottom one button 2; the right face button is also button 1 and the top one also button 2.
+
+| Action | SNES / Wii Classic | Xbox pad | PlayStation pad | Keyboard |
+| --- | --- | --- | --- | --- |
+| Move | D-pad | D-pad | D-pad | Arrow keys |
+| Button 1 (attack, fire) | Y (left face button) or A (right) | X or B | Square or Circle | V or X |
+| Button 2 (jump, special weapon) | B (bottom face button) or X (top) | A or Y | Cross or Triangle | Z or C |
+| 1 player start | Start | Menu | Options | S |
+| 2 player start | Start on the second controller | Menu on the second controller | Options on the second controller | - |
+| Insert a coin | Select (on release) | View | Share | A |
+| Frame rate display on/off | Start + A | Menu + B | Options + Circle | S + X |
+| Settings menu | Select + Start | View + Menu | Share + Options | A + S |
+
+**Forgotten Worlds** has a rotary dial on its joystick that turns the soldier's aim, and one fire button. On a controller the left face button (Y) turns the aim counterclockwise and the right one (A) clockwise, while held; the bottom and top face buttons (B, X) fire. This is the layout of the Mega Drive version, where the outer buttons turn and the middle one fires. On the keyboard, V turns counterclockwise and X clockwise; Z and C fire. The game fires while the button is held, so rapid fire does not apply.
+
+A coin is inserted when SELECT is released, and only when no other button was pressed while it was held, so opening the settings menu does not insert a coin. Each controller's SELECT feeds its own coin slot. While START is held, A switches the frame rate display (in the top left corner of the picture) on or off. A has a rapid fire setting.
+
+**SELECT + START** opens the settings menu while the game keeps its state. With more than one game on the card, *Quit game* returns to the list of games. For the vertical games it also offers *Tate mode* (see [Status and limitations](#status-and-limitations)). The menu also offers the screen mode (with or without scanlines) and the scanline type, the frame rate display, audio on/off, rapid fire on A, the external audio output on boards that have one, the volume and the NeoPixel VU meter on the Fruit Jam, *Reset Game*, the controller test screen, [USB drive mode](#usb-drive-mode), BOOTSEL mode, the overscan fix for the menus and the [DIP switches](#dip-switches) of the game. When started from pico-bootLoader, it also offers *Return to boot loader*. Changes are only applied when **SAVE** is selected.
+
+### DIP switches
+
+While a game is running, the settings menu also lists its DIP switches, as MAME describes them for that version: typically the coinage, the difficulty, the lives, the bonus lives, the demo sounds and the continues, and the game's own switches. Ghouls'n Ghosts, for example, offers:
+
+| Setting | Choices |
+| --- | --- |
+| Coin A, Coin B | 4 coins 1 credit, 3 coins 1 credit, 2 coins 1 credit, 1 coin 1 credit, up to 1 coin 6 credits |
+| Cabinet | Upright with one control panel (the players take turns on it), or with two |
+| Difficulty | 1 (easiest) to 8 (hardest); MAME's default is 2 |
+| Bonus life | 10K, 30K and every 30K; 20K, 50K and every 70K; 30K, 60K and every 70K; 40K, 70K and every 80K |
+| Lives | 3, 4, 5, 6 (USA version: 2, 3, 4, 5) |
+| Starting level | Japan resale version only, in place of the lives: the level and half of it, with 3 to 6 lives |
+| Demo sounds | Off, On |
+| Continues | No, Yes |
+
+Saving a changed switch restarts the game. **DEFAULT** selects MAME's defaults. The choices are kept per version of the game, in a file per game in `/SAVES/CPS1` on the SD card. The flipped picture of a cocktail table, the freeze switch, the test mode and the switches MAME lists as unused or unknown are not offered.
+
+***
+
+## Building from source
+
+Requirements: the Raspberry Pi Pico SDK (`PICO_SDK_PATH`), Pico-PIO-USB (`PICO_PIO_USB_PATH`) for the configurations that use it, the `arm-none-eabi` toolchain and `picotool`.
+
+```sh
+git clone --recursive https://github.com/PicoPlus-devel/pico-cps1.git
+cd pico-cps1
+./bld.sh -c 8 -2        # one configuration: HW_CONFIG 8 (Fruit Jam)
+./bld.sh -b -c 8 -2     # the same, built for pico-bootLoader (releases_bl/)
+./buildAll.sh           # every supported configuration (releases/)
+./bld.sh -h             # all options
+```
+
+Every configuration must be built with `-2` (RP2350). `EXTRA_CMAKE_ARGS=-DCPS_FRAME_STATS=1` prints over the serial console, every five seconds, the frame rate, the pictures drawn, the time a frame takes per part (the 68000, the sound board and its chips, drawing per layer), the time left before the display needs the next frame and the HDMI audio queue. The printout itself holds the first core for about two frames, which is seen as a dip of the frame rate and heard as a short gap in the sound every five seconds; the normal build has none.
+
+The 384-pixel picture needs the framebuffer of pico_shared's HSTX driver to be that wide: `CMakeLists.txt` sets `HSTX_MAX_FRAME_WIDTH=384` and `HSTX_FRAMEBUFFER_BYTES`, and the driver stretches each line to the display (`stretch35_line` in `pico_shared/drivers/pico_hdmi/hstx.c`); the vertical games' upright 224 x 384 picture is set up with `hstx_setFrameSizeStretched`, which stretches it the same way and scales its rows to the display's 480 lines.
+
+Generated files are checked in, so the build does not need Python. `cps1/cps_gen.h` holds the games' table, their files, the hardware of each version, their DIP switches and the B-boards' gfx mappers, and `cps1/cps_games.h` the games' names; `tools/mkcps1.py` generates both from MAME's `cps1.cpp` and `cps1_v.cpp` and the list of games and versions in `tools/cps1_games.py` (the DIP switches through `tools/cps1_inputs.py`, from MAME's input ports). `cps1/musashi/m68kops.c` holds Musashi's 68000 opcode handlers with the dispatch tables of `tools/m68k_dispatch.py` in place of the jump table Musashi builds at run time; the script also marks the handlers the games run most (`cps1/musashi/hot_handlers.txt`, from the host harness's `--profile` of each game) for placement in SRAM. `cps1/z80_ops.h`, the Z80's instruction loop, comes from `cps1/z80.lst` through `tools/z80gen.py`:
+
+```sh
+tools/mkcps1.py /path/to/cps1-mame cps1
+cd /path/to/Musashi && gcc -o m68kmake m68kmake.c && ./m68kmake . m68k_in.c && cd -
+tools/m68k_dispatch.py /path/to/Musashi/m68kops.c cps1/musashi --hot cps1/musashi/hot_handlers.txt
+tools/z80gen.py cps1/z80.lst cps1/z80_ops.h
+```
+
+The folder given to `tools/mkcps1.py` holds MAME's `src/mame/capcom/cps1.cpp` and `cps1_v.cpp` and a file `MAME_COMMIT` with the commit they were taken from.
+
+The built-in screensaver image (`DefaultSS444.c`, `DefaultSS555.c`) is made from the title screen by `tools/mkdefaultss.py`, the screenshots of this README by `tools/screenshots.sh`, and the menu artwork of pico-bootLoader by `tools/mkartwork.py` from the frames of `tools/capture_footage.sh`; all take the pictures from your own ROM set through the host harness. `tools/mkupdateall.py` writes the sets into pico-bootLoader's `updateAll/updateAll.json` from `tools/cps1_games.py` and `cps1/cps_gen.h`.
+
+### Host test harness
+
+The emulated board in `cps1/` is plain C without Pico dependencies, and also builds for Linux. `hosttest/build.sh` builds `hosttest/cps_host`, which runs a game on a PC, writes frames as PPM (`hosttest/ppm2png.py --board` converts them as the display shows them) and the sound as WAV, profiles the 68000 (`--profile`), plays the sound commands one by one (`--sndcmds`) with a choice of sound chips (`--sndmask`), draws a vertical game upright or turned as the board does (`--view`), or plays it live in a window with SDL2 (`--live`). Run it without arguments for its usage; the options are described at the top of `hosttest/cps_host.c`.
+
+```sh
+hosttest/build.sh
+./hosttest/cps_host ~/roms/arcade ghouls 3000 200 out --coin 1100 --start 1200 --play 1300 --wav out/ghouls.wav
+./hosttest/cps_host ~/roms/arcade ghouls --live
+```
+
+***
+
+## Credits and licence
+
+- pico-cps1, and the [pico_shared](https://github.com/PicoPlus-devel/pico_shared) framework it is built on: [Frank Hoedemakers](https://github.com/fhoedemakers), who also maintains the sister projects listed at the top of this README.
+- cps1 driver: the MAME project, by Paul Leaman. Z80 CPU core: Juergen Buchmueller. MSM6295: Mirko Buffoni and Aaron Giles. These parts are under the BSD-3-Clause licence.
+- YM2151 emulation: MAME's `ym2151.cpp` (MAME 0.229), by Jarek Burczynski and Ernesto Corvi, by way of pico-system16 and pico-salamander; GPL-2.0-or-later.
+- 68000 CPU core: Musashi, by Karl Stenerud; MIT licence. By way of pico-robocop2, pico-robocop, pico-system16, pico-tmnt, pico-rastan and pico-salamander.
+- See [cps1/LICENSE](cps1/LICENSE) for which file comes from where.
+- The menu, HDMI driver, PSRAM allocator, SD card and controller code in pico_shared are shared with the sister projects. HSTX video driver and I2S audio: [@fliperama86](https://github.com/fliperama86) and [@frenskefrens](https://github.com/fhoedemakers). (S)NES and Wii controller support: [@PaintYourDragon](https://github.com/PaintYourDragon) and [Adafruit](https://www.adafruit.com). Olimex RP2040-PICO-PC support: [DnCraptor](https://github.com/DnCraptor). Pico Computer 3 support: [javavi](https://github.com/javavi).
+- The ROM loader, the drawing in bands, the sound board on the second core and the host harness follow pico-robocop2, pico-robocop, pico-system16, pico-tmnt, pico-rastan, pico-contra, pico-ddragon, pico-salamander, pico-1943 and pico-galagino.
+- miniz (inflate and CRC32): Rich Geldreich and others; see the licence text in [third_party/miniz/miniz.c](third_party/miniz/miniz.c).
+
+### Use of AI
+
+The emulation core (the board's memory map, the CPS-A and CPS-B, the video, the sound board and the graphics decoding), the stretched picture of the HSTX driver, the board glue and the host harness were developed by Frank Hoedemakers with the help of [Anthropic Claude](https://www.anthropic.com/claude) (Opus 5.5).
+
+### Licence
+
+The project is distributed under the GNU General Public License v3.0; see [LICENSE](LICENSE).
+
+The games are copyright Capcom Co., Ltd. and their licensors. CPS and CP System are trademarks of their rights holders. This project is not affiliated with its rights holders or with the MAME project.
