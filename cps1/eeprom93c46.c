@@ -1,7 +1,8 @@
 /*
- * The QSound games' 93C46 serial EEPROM (128 cells of 8 bits): MAME's
- * machine/eepromser.cpp and eeprom.cpp (license BSD-3-Clause,
- * copyright-holders Aaron Giles) for EEPROM_93C46_8BIT, in C.
+ * The 93C46 serial EEPROM, as the QSound games have it (128 cells of 8
+ * bits) and Pang! 3 (64 of 16): MAME's machine/eepromser.cpp and eeprom.cpp
+ * (license BSD-3-Clause, copyright-holders Aaron Giles) for
+ * EEPROM_93C46_8BIT and _16BIT, in C.
  *
  * The chip sees CS, CLK and DI (the 68000's writes to 0xf1c006) and answers
  * on DO. A write or an erase keeps it busy for MAME's time (2 ms for a cell,
@@ -34,12 +35,15 @@ enum
     CMD_ERASEALL
 };
 
-#define ADDRESS_BITS 7
-#define DATA_BITS 8
+#define ADDRESS_BITS (e->address_bits)
+#define DATA_BITS (e->data_bits)
+#define CELLS (1u << e->address_bits)
 
-void eeprom93c46_init(eeprom93c46_t *e, uint32_t clock)
+void eeprom93c46_init(eeprom93c46_t *e, uint32_t clock, int bits16)
 {
     memset(e->cells, 0xff, sizeof(e->cells));
+    e->data_bits = bits16 ? 16 : 8;
+    e->address_bits = bits16 ? 6 : 7;
     e->clock = clock;
     e->dirty = 0;
     eeprom93c46_reset(e);
@@ -69,13 +73,23 @@ static int ready(const eeprom93c46_t *e, uint64_t now)
     return now >= e->completion;
 }
 
-static void store(eeprom93c46_t *e, unsigned a, uint8_t v)
+static uint32_t cell(const eeprom93c46_t *e, unsigned a)
 {
-    if (e->cells[a] != v)
+    return e->data_bits == 16 ? (uint32_t)e->cells[2 * a] << 8 | e->cells[2 * a + 1] : e->cells[a];
+}
+
+static void store(eeprom93c46_t *e, unsigned a, uint32_t v)
+{
+    if (cell(e, a) == (v & ((1u << e->data_bits) - 1)))
+        return;
+    if (e->data_bits == 16)
     {
-        e->cells[a] = v;
-        e->dirty = 1;
+        e->cells[2 * a] = (uint8_t)(v >> 8);
+        e->cells[2 * a + 1] = (uint8_t)v;
     }
+    else
+        e->cells[a] = (uint8_t)v;
+    e->dirty = 1;
 }
 
 static void execute_command(eeprom93c46_t *e, uint64_t now)
@@ -131,7 +145,7 @@ static void execute_command(eeprom93c46_t *e, uint64_t now)
             e->state = ST_IN_RESET;
             break;
         }
-        store(e, e->address, 0xff);
+        store(e, e->address, 0xffff);
         e->completion = after_us(e, now, 1000);
         e->state = ST_WAIT_FOR_COMPLETION;
         break;
@@ -149,8 +163,8 @@ static void execute_command(eeprom93c46_t *e, uint64_t now)
             e->state = ST_IN_RESET;
             break;
         }
-        for (unsigned a = 0; a < sizeof(e->cells); a++)
-            store(e, a, 0xff);
+        for (unsigned a = 0; a < CELLS; a++)
+            store(e, a, 0xffff);
         e->completion = after_us(e, now, 8000);
         e->state = ST_WAIT_FOR_COMPLETION;
         break;
@@ -169,13 +183,13 @@ static void execute_write(eeprom93c46_t *e, uint64_t now)
     }
     if (e->command == CMD_WRITE)
     {
-        store(e, e->address, (uint8_t)e->shift);
+        store(e, e->address, e->shift);
         e->completion = after_us(e, now, 1750);
     }
     else /* CMD_WRITEALL: ANDed with what is there (an ERASEALL goes first) */
     {
-        for (unsigned a = 0; a < sizeof(e->cells); a++)
-            store(e, a, (uint8_t)(e->cells[a] & e->shift));
+        for (unsigned a = 0; a < CELLS; a++)
+            store(e, a, cell(e, a) & e->shift);
         e->completion = after_us(e, now, 8000);
     }
     e->state = ST_WAIT_FOR_COMPLETION;
@@ -223,7 +237,7 @@ static void handle_event(eeprom93c46_t *e, int ev, uint64_t now)
         {
             const int bit_index = e->bits++;
             if (bit_index == 0) /* no streaming: one cell */
-                e->shift = (uint32_t)e->cells[e->address & ((1u << ADDRESS_BITS) - 1)] << (32 - DATA_BITS);
+                e->shift = cell(e, e->address & ((1u << ADDRESS_BITS) - 1)) << (32 - DATA_BITS);
             else
                 e->shift = (e->shift << 1) | 1;
         }

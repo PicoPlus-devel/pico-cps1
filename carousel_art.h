@@ -65,12 +65,26 @@ extern const uint16_t carousel_mbombrd_555[];
 extern const uint16_t carousel_mbombrd_444[];
 extern const uint16_t carousel_wofch_555[];
 extern const uint16_t carousel_wofch_444[];
+extern const uint16_t carousel_qad_555[];
+extern const uint16_t carousel_qad_444[];
+extern const uint16_t carousel_cworld2j_555[];
+extern const uint16_t carousel_cworld2j_444[];
+extern const uint16_t carousel_qtono2j_555[];
+extern const uint16_t carousel_qtono2j_444[];
+extern const uint16_t carousel_pokonyan_555[];
+extern const uint16_t carousel_pokonyan_444[];
+extern const uint16_t carousel_gulunpa_555[];
+extern const uint16_t carousel_gulunpa_444[];
+extern const uint16_t carousel_pang3_555[];
+extern const uint16_t carousel_pang3_444[];
+extern const uint16_t carousel_ganbare_555[];
+extern const uint16_t carousel_ganbare_444[];
 #ifdef __cplusplus
 }
 #endif
 
 // The pictures in the order of the spec, the port's set table: CAROUSEL_ART_TABLE(CAROUSEL_PIC)
-#define CAROUSEL_ART_TABLE(P) P(ghouls), P(strider), P(forgottn), P(dynwar), P(willow), P(unsquad), P(ffight), P(msword), P(mtwins), P(nemo), P(cawing), P(g3wonders), P(kod), P(captcomm), P(knights), P(g1941), P(mercs), P(varth), P(sf2), P(sf2ce), P(sf2hf), P(megaman), P(sfzch), P(wof), P(dino), P(punisher), P(slammast), P(mbombrd), P(wofch)
-#define CAROUSEL_ART_COUNT 29
+#define CAROUSEL_ART_TABLE(P) P(ghouls), P(strider), P(forgottn), P(dynwar), P(willow), P(unsquad), P(ffight), P(msword), P(mtwins), P(nemo), P(cawing), P(g3wonders), P(kod), P(captcomm), P(knights), P(g1941), P(mercs), P(varth), P(sf2), P(sf2ce), P(sf2hf), P(megaman), P(sfzch), P(wof), P(dino), P(punisher), P(slammast), P(mbombrd), P(wofch), P(qad), P(cworld2j), P(qtono2j), P(pokonyan), P(gulunpa), P(pang3), P(ganbare)
+#define CAROUSEL_ART_COUNT 36
 
 #endif

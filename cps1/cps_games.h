@@ -36,6 +36,13 @@ typedef enum
     CPS_SET_SLAMMAST,
     CPS_SET_MBOMBRD,
     CPS_SET_WOFCH,
+    CPS_SET_QAD,
+    CPS_SET_CWORLD2J,
+    CPS_SET_QTONO2J,
+    CPS_SET_POKONYAN,
+    CPS_SET_GULUNPA,
+    CPS_SET_PANG3,
+    CPS_SET_GANBARE,
     CPS_SET_COUNT
 } cps_set_id_t;
 
@@ -70,6 +77,13 @@ typedef enum
     root "/PUNISHER" "|" \
     root "/SLAMMAST" "|" \
     root "/MBOMBRD" "|" \
-    root "/WOFCH"
+    root "/WOFCH" "|" \
+    root "/QAD" "|" \
+    root "/CWORLD2J" "|" \
+    root "/QTONO2J" "|" \
+    root "/POKONYAN" "|" \
+    root "/GULUNPA" "|" \
+    root "/PANG3" "|" \
+    root "/GANBARE"
 
 #endif

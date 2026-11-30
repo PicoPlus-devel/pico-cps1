@@ -33,3 +33,10 @@ punisher   punisher/frame_04000.ppm      0   0  384  224
 slammast   slammast/frame_00900.ppm      0   0  384  224
 mbombrd    mbombrd/frame_01000.ppm       0   0  384  224
 wofch      wofch/frame_00700.ppm         0   0  384  224
+qad        qad/frame_04100.ppm           0   0  384  224
+cworld2j   cworld2j/frame_04600.ppm      0   0  384  224
+qtono2j    qtono2j/frame_03200.ppm       0   0  384  224
+pokonyan   pokonyan/frame_01500.ppm      0   0  384  224
+gulunpa    gulunpa/frame_00400.ppm       0   0  384  224
+pang3      pang3/frame_01000.ppm         0   0  384  224
+ganbare    ganbare/frame_01500.ppm       0   0  384  224

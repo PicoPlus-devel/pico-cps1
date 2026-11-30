@@ -12,8 +12,9 @@ extern "C" {
 
 typedef struct
 {
-    uint8_t cells[128];
-    uint8_t dirty; /* a cell changed since the board last saved them */
+    uint8_t cells[128]; /* 128 cells of 8 bits, or 64 of 16 (big-endian) */
+    uint8_t dirty;      /* a cell changed since the board last saved them */
+    uint8_t data_bits, address_bits;
     uint8_t state, cs, clk, di, locked, command, address;
     uint16_t accum;
     int bits;
@@ -23,8 +24,9 @@ typedef struct
     uint64_t cs_rise;
 } eeprom93c46_t;
 
-/* Erased (0xff) cells; the time counted at `clock` per second. */
-void eeprom93c46_init(eeprom93c46_t *e, uint32_t clock);
+/* Erased (0xff) cells, 8 bits each (128) or 16 (64: Pang! 3's); the time
+ * counted at `clock` per second. */
+void eeprom93c46_init(eeprom93c46_t *e, uint32_t clock, int bits16);
 /* The chip's power-on state, the cells kept. */
 void eeprom93c46_reset(eeprom93c46_t *e);
 /* The lines as written at time `now`, and DO as read. */

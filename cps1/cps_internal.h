@@ -129,7 +129,28 @@ typedef struct
 
     cps_event_t *events; /* CPS_MAX_EVENTS, from `slow` (cps_reserve) */
     int nevents;
-    eeprom93c46_t eeprom; /* the QSound games' */
+    eeprom93c46_t eeprom; /* the QSound games' and Pang! 3's */
+    /* Ganbare's M48T35: the clock's counters (control, seconds, minutes,
+     * hours, day, date, month, year: the chip's last eight bytes), the
+     * century, and the frames counted to the next second */
+    struct
+    {
+        uint8_t reg[8];
+        uint8_t century;
+        uint32_t acc;
+    } tk;
+    /* the CPS-B's raster counters (m.hw->rasters): the reload values and
+     * the counts (MAME's m_raster_reload, m_raster_counter) as of the start
+     * of line k of the frame (0: line 240, where the frame starts); the
+     * interrupt due in that line (its 68000 cycle, or -1); cut: a raster
+     * register written, the run to be planned again */
+    struct
+    {
+        uint16_t reload[3], counter[3];
+        int k;
+        int32_t irq_at;
+        uint8_t cut;
+    } rast;
 
     cps_stats_t stats;
     uint32_t fast_bytes;

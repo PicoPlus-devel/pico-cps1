@@ -34,7 +34,15 @@ for c in range(1, 10):
 # not offered: the flipped picture, the freeze, the test mode, what MAME does
 # not know, and Varth's "Throttle Game Speed" (MAME: off breaks the game)
 SKIP_NAMES = {"Flip screen", "Freeze", "Game Mode", "Unknown", "Unused", "Test", "Throttle Game Speed",
-              "Extended Test Mode", "Screen Stop"}
+              "Extended Test Mode", "Screen Stop",
+              # Pokonyan!'s kiddie-ride hardware: the prize dispenser and the
+              # card and body checks
+              "Prize Mode", "Card Check", "Body Check",
+              # Ganbare! Marine Kun's coin and medal mechanisms and payout
+              # hopper (the default Credit Mode needs none), its RAM clear
+              # and its test display
+              "Medal Setup", "Coin Setup", "Change Setup", "10 Yen Setup", "Payout Setup",
+              "Clear RAM", "Tes Mode Display"}
 
 # shorter labels for the menu (at most 18 characters: a row is "label: value"
 # in 40 columns)
@@ -58,6 +66,7 @@ LABELS = {
     "Enemy's attack frequency": "Enemy attack rate",
     "Enemy's attack power": "Enemy attack power",
     "Wisdom (questions to win game)": "Questions to win",
+    "Payout Rate Setup": "Payout rate",
     "Infinite Lives (Cheat)": "Infinite lives",
     "2 Players Game": "2 player game",
 }

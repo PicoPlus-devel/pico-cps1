@@ -117,6 +117,7 @@ typedef enum
     CPS_R_OKI,      /* the OKI6295's samples */
     CPS_R_QSOUND,   /* the QSound samples */
     CPS_R_DSP,      /* the QSound DSP's own ROM (dl-1425.bin, from qsound.zip) */
+    CPS_R_NVRAM,    /* the battery RAM's contents as dumped (Ganbare's timekeeper) */
     CPS_R_COUNT
 } cps_region_t;
 
@@ -197,7 +198,33 @@ typedef struct
     uint32_t stars_from; /* their ROM: the graphics' 32 KB from here (raw, before decoding) */
     uint8_t qsound;      /* 0: sound board A (YM2151, OKI6295); else the QSound board, its Kabuki keys */
     uint8_t audio_raw;   /* the 68000 reads the sound CPU's ROM undecrypted (0xf00000; Slam Masters) */
+    /* MAME's ROM_FILL in the graphics: bytes set after loading, before
+     * decoding (Gulun.Pa!'s patch of a bad dump); fill_len 0: none */
+    uint32_t fill_ofs;
+    uint16_t fill_len;
+    uint8_t fill_val;
+    uint8_t eeprom; /* CPS_EEPROM_*: the serial EEPROM the board has, or 0 */
+    uint8_t crypt;  /* CPS_CRYPT_*: the program's encryption, or 0 */
+    uint8_t nvram;  /* CPS_NVRAM_*: battery RAM in the work RAM, or 0 */
+    /* the CPS-B's raster counters and their interrupt (IRQ 4) in use, the
+     * 68000 run a line at a time (MAME's raster_scanline: Ganbare) */
+    uint8_t rasters;
 } cps_hw_t;
+
+/* cps_hw_t.nvram: Ganbare! Marine Kun's M48T35 timekeeper, 32 KB of battery
+ * RAM in the work RAM's low bytes, its clock in the last eight */
+#define CPS_NVRAM_M48T35 1
+
+/* cps_hw_t.eeprom: the QSound board's 93C46, 128 x 8 bits at 0xf1c006;
+ * Pang! 3's, 64 x 16 bits at 0x80017a (in the CPS-B's range) */
+/* cps_romfile_t.cont: the file's rest is not loaded (ROM_IGNORE) */
+#define CPS_LD_IGNORE 0xffffffffu
+
+#define CPS_EEPROM_QSOUND 1
+#define CPS_EEPROM_PANG3 2
+/* cps_hw_t.crypt: Pang! 3's (MAME's init_pang3): the low byte of each
+ * program word from 0x80000 */
+#define CPS_CRYPT_PANG3 1
 
 /* The QSound board's sound CPU keys (kabuki.c), cps_hw_t.qsound */
 #define CPS_KABUKI_WOF 1
@@ -230,6 +257,13 @@ typedef struct
 #define CPS_CTRL_DIAL 0x02 /* a rotary dial (Forgotten Worlds) */
 #define CPS_CTRL_CHANGER 0x04 /* the CPS Changer: button 4 on IN1, 5 and 6 on IN0 (Street Fighter Zero) */
 #define CPS_CTRL_3B 0x08      /* button 3 is played (Mega Man: the weapon), on the shoulder buttons */
+/* up and down press the service switch: Ganbare's own test menu moves with
+ * it (the game has no up or down; in play the switch adds a credit) */
+#define CPS_CTRL_SERVICE 0x10
+/* the 68000 at MAME's speed unless the settings say otherwise (Capcom World
+ * 2: its wait loop turns its random numbers and task timers on every pass,
+ * so a faster 68000 only spends more time, and turns them more often) */
+#define CPS_CTRL_ARCADE_CPU 0x20
 
 /* A version's DIP switches: the rows a menu offers, MAME's defaults. */
 typedef struct
@@ -318,6 +352,7 @@ typedef enum
     CPS_P_AUDIO,    /* the Z80's region (the QSound board's undecrypted) */
     CPS_P_OKI,      /* the samples: the OKI6295's, or the QSound's */
     CPS_P_DSP,      /* the QSound DSP's ROM: 4096 16-bit words, little-endian */
+    CPS_P_NVRAM,    /* the battery RAM's first contents (CPS_R_NVRAM), as dumped */
     CPS_P_COUNT
 } cps_part_t;
 
@@ -404,11 +439,20 @@ uint32_t cps_frame_cycles(void);
  * it. */
 void cps_set_fast_cpu(int fast);
 
-/* The QSound games' EEPROM (93C46, 128 bytes): their settings. NULL for the
- * other sets. *changed: written since the last call (then cleared). Load it
- * after cps_start(), before the first frame. */
-uint8_t *cps_eeprom(int *changed);
+/* What a game keeps across power-offs, its settings among it: the EEPROM
+ * (the QSound games and Pang! 3, CPS_EEPROM_BYTES) or Ganbare's battery RAM
+ * (CPS_NVRAM_BYTES); 0 bytes for the other sets. Copied out and in by
+ * pieces; load it after cps_start(), before the first frame, and call
+ * cps_backup_loaded() after. cps_backup_changed(): the EEPROM written since
+ * the last call (then cleared); never for the battery RAM, which the game
+ * writes all the time. */
+uint32_t cps_backup_bytes(void);
+void cps_backup_get(uint8_t *buf, uint32_t ofs, uint32_t n);
+void cps_backup_put(const uint8_t *buf, uint32_t ofs, uint32_t n);
+void cps_backup_loaded(void);
+int cps_backup_changed(void);
 #define CPS_EEPROM_BYTES 128
+#define CPS_NVRAM_BYTES 0x8000
 
 /* Something the main CPU did to the sound board, at its cycle in the frame
  * (on the QSound board, the sound CPU's cycle). */

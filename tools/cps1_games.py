@@ -77,6 +77,22 @@ GAMES = [
      [("mbombrd", "World 931206"), ("mbombrdj", "Japan 931206")]),
     ("wofch", "Tenchi wo Kurau II",
      [("wofch", "CPS Changer, Japan 921031")]),
+    # wave 4: the quiz games, Pokonyan!, Gulun.Pa! and Pang! 3
+    ("qad", "Quiz & Dragons",
+     [("qad", "USA 920701"), ("qadjr", "Japan resale 940921")]),
+    ("cworld2j", "Capcom World 2",
+     [("cworld2j", "Japan 920611"), ("cworld2ja", "Japan 920611, no battery"),
+      ("cworld2jb", "Japan 920611, 91634B-2")]),
+    ("qtono2j", "Quiz Tonosama no Yabou 2",
+     [("qtono2j", "Japan 950123")]),
+    ("pokonyan", "Pokonyan! Balloon",
+     [("pokonyan", "Japan 940322")]),
+    ("gulunpa", "Gulun.Pa!",
+     [("gulunpa", "Japan 931220, prototype")]),
+    ("pang3", "Pang! 3",
+     [("pang3", "Europe 950601"), ("pang3r1", "Europe 950511"), ("pang3j", "Japan 950511")]),
+    ("ganbare", "Ganbare! Marine Kun",
+     [("ganbare", "Japan 2K0411")]),
 ]
 
 # Controls the generator cannot read from MAME's input ports: a third button
@@ -92,4 +108,10 @@ CONTROLS = {
     "slammast": (3, ["CPS_CTRL_3B"]),
     "mbombrd": (3, ["CPS_CTRL_3B"]),
     "wofch": (2, []),
+    # MAME gives Pokonyan! three buttons; the third on the shoulder buttons
+    "pokonyan": (3, ["CPS_CTRL_3B"]),
+    # Ganbare's test menu: the service switch moves, START (its "hopper
+    # switch", IN0 bit 4) confirms, the test switch leaves
+    "ganbare": (2, ["CPS_CTRL_SERVICE"]),
+    "cworld2j": (4, ["CPS_CTRL_ARCADE_CPU"]),
 }

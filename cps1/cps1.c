@@ -103,16 +103,13 @@ void cps_set_fast_cpu(int fast)
         set_frame_cycles();
 }
 
-static void CPS_HOT(update_irq)(void)
+/* IRQ 2 is the IPL1 line, IRQ 4 IPL2: both held make level 6 (MAME's
+ * raster interrupt at the time of vblank) */
+/* not inlined: inlined, it took 1.5 KB of SRAM in Musashi's interrupt
+ * entry */
+static void __attribute__((noinline)) CPS_HOT(update_irq)(void)
 {
-    int level = 0;
-    for (int l = 7; l > 0; l--)
-        if (irq_lines & (1 << l))
-        {
-            level = l;
-            break;
-        }
-    m68k_set_irq((unsigned)level);
+    m68k_set_irq((irq_lines & (1 << 2) ? 2u : 0u) | (irq_lines & (1 << 4) ? 4u : 0u));
 }
 
 /* MAME's irqack_r: the acknowledge clears both IPL1 and IPL2 */
@@ -160,8 +157,8 @@ static uint16_t CPS_HOT(in1)(void)
 static uint8_t CPS_HOT(in0)(void)
 {
     unsigned v = 0xff;
-    if (m.hw->qsound && (m.inputs & CPS_IN_TEST))
-        v &= ~0x40u; /* MAME's PORT_SERVICE_NO_TOGGLE(0x40) */
+    if ((m.hw->eeprom || m.hw->nvram) && (m.inputs & CPS_IN_TEST))
+        v &= ~0x40u; /* MAME's PORT_SERVICE_NO_TOGGLE(0x40): the games with an EEPROM or battery RAM */
     if (m.changer)
     {
         /* MAME's sfzch port: buttons 5 and 6 and the pads' select buttons
@@ -229,6 +226,126 @@ static void map_page(int p, const uint16_t *rd, uint16_t *wr, uint32_t mask, uin
     cps_wr[p].type = type;
 }
 
+/* --- Ganbare's M48T35 timekeeper ----------------------------------------------
+ * MAME's machine/timekpr.cpp (license BSD-3-Clause, copyright-holders Aaron
+ * Giles): 32 KB of battery RAM, which the 68000 sees in the work RAM's low
+ * bytes (MAME's ganbare_ram_r/w: word n's low byte is the chip's byte n),
+ * the clock's registers its last eight. The counters tick once a second and
+ * are copied into the RAM unless the game holds R; the game sets the clock
+ * while it holds W. MAME starts the clock at the host's time; here it starts
+ * at the game's date, Tuesday 11 April 2000, 10:00:00. */
+#define TK_REGS 0x7ff8 /* the control register, then the counters */
+#define TK_DAY (TK_REGS + 4)
+#define TK_W 0x80
+#define TK_R 0x40
+#define TK_ST 0x80 /* seconds: the oscillator stopped */
+#define TK_CEB 0x20
+#define TK_CB 0x10
+#define TK_FRAME_MHZ 59637 /* CPS1's frames a second, x 1000 (8 MHz / 512 / 262) */
+
+static void tk_put(unsigned n, uint8_t v)
+{
+    m.ram[n] = (uint16_t)((m.ram[n] & 0xff00) | v);
+}
+
+static void tk_to_ram(void)
+{
+    for (int i = 0; i < 8; i++)
+        tk_put(TK_REGS + i, m.tk.reg[i]);
+}
+
+static void tk_from_ram(void)
+{
+    for (int i = 0; i < 8; i++)
+        m.tk.reg[i] = (uint8_t)m.ram[TK_REGS + i];
+}
+
+/* MAME's time_helper::inc_bcd */
+static int inc_bcd(uint8_t *data, int mask, int min, int max)
+{
+    int bcd = (*data + 1) & mask, carry = 0;
+    if ((bcd & 0x0f) > 9)
+    {
+        bcd &= 0xf0;
+        bcd += 0x10;
+    }
+    if (bcd > max)
+    {
+        bcd = min;
+        carry = 1;
+    }
+    *data = (uint8_t)((*data & ~mask) | (bcd & mask));
+    return carry;
+}
+
+static int from_bcd(uint8_t v)
+{
+    return (v >> 4) * 10 + (v & 15);
+}
+
+static void tk_start(void)
+{
+    static const uint8_t start[8] = {0x00, 0x00, 0x00, 0x10, 0x03, 0x11, 0x04, 0x00};
+    memcpy(m.tk.reg, start, sizeof(start));
+    m.tk.century = 0x20;
+    m.tk.acc = 0;
+    tk_to_ram();
+}
+
+/* MAME's timer_tick, once a second */
+static void __attribute__((noinline)) tk_tick(void)
+{
+    uint8_t *r = m.tk.reg;
+    if ((r[1] & TK_ST) || (r[0] & TK_W))
+        return;
+    int carry = inc_bcd(&r[1], 0x7f, 0x00, 0x59);
+    if (carry)
+        carry = inc_bcd(&r[2], 0x7f, 0x00, 0x59);
+    if (carry)
+        carry = inc_bcd(&r[3], 0x3f, 0x00, 0x23);
+    if (carry)
+    {
+        static const uint8_t daysinmonth[] = {0x31, 0x28, 0x31, 0x30, 0x31, 0x30,
+                                              0x31, 0x31, 0x30, 0x31, 0x30, 0x31};
+        inc_bcd(&r[4], 0x07, 0x01, 0x07);
+        const int month = from_bcd(r[6]), year = from_bcd(r[7]);
+        int maxdays = 0x31;
+        if (month == 2 && year % 4 == 0)
+            maxdays = 0x29;
+        else if (month >= 1 && month <= 12)
+            maxdays = daysinmonth[month - 1];
+        carry = inc_bcd(&r[5], 0x3f, 0x01, maxdays);
+    }
+    if (carry)
+        carry = inc_bcd(&r[6], 0x1f, 0x01, 0x12);
+    if (carry)
+        carry = inc_bcd(&r[7], 0xff, 0x00, 0x99);
+    if (carry)
+    {
+        inc_bcd(&m.tk.century, 0xff, 0x00, 0x99);
+        if (r[4] & TK_CEB)
+            r[4] ^= TK_CB;
+    }
+    if (!(r[0] & TK_R))
+        tk_to_ram();
+}
+
+/* MAME's timekeeper_device::write, for the chip's byte n */
+static void __attribute__((noinline)) tk_write(unsigned n, uint8_t data)
+{
+    if (n == TK_REGS)
+    {
+        if ((m.tk.reg[0] & TK_W) && !(data & TK_W))
+            tk_from_ram();
+        if ((m.tk.reg[0] & TK_R) && !(data & TK_W)) /* MAME's test, W */
+            tk_to_ram();
+        m.tk.reg[0] = data;
+    }
+    else if (n == TK_DAY)
+        m.tk.reg[4] = (uint8_t)((m.tk.reg[4] & ~TK_CEB) | (data & TK_CEB));
+    tk_put(n, data);
+}
+
 static void map_pages(void)
 {
     for (int p = 0; p < 256; p++)
@@ -243,6 +360,8 @@ static void map_pages(void)
     for (int p = 0; p < 3; p++)
         map_page(0x90 + p, m.gfxram + p * 0x8000, m.gfxram + p * 0x8000, 0xffff, 0, 0x10000, CPS_PG_GFXRAM);
     map_page(0xff, m.ram, m.ram, 0xffff, 0, 0x10000, CPS_PG_RAM);
+    if (m.hw->nvram)
+        cps_wr[0xff].span = 0xfff0; /* the timekeeper's registers: the slow side */
     if (m.hw->qsound)
     {
         /* the QSound board's (qsound_main_map): the sound ROM read, the
@@ -306,9 +425,30 @@ static void CPS_HOT(cps_a_w)(unsigned reg, unsigned v, unsigned mask)
         build_palette();
 }
 
+static void __attribute__((noinline)) rast_sync(void);
+
+/* the pixel of the line run now (512 a line), the counters brought to it */
+static unsigned __attribute__((noinline)) raster_hpos(void)
+{
+    rast_sync();
+    const int32_t c = (int32_t)cps_main_cycle_now() - (int32_t)((uint32_t)m.rast.k * m.line_cycles);
+    return c <= 0 ? 0 : c >= (int32_t)m.line_cycles ? 511 : (unsigned)((uint32_t)c * 512u / m.line_cycles);
+}
+
 static unsigned CPS_HOT(cps_b_r)(unsigned offset)
 {
     const cps_cpsb_t *b = m.cpsb;
+    if (m.hw->rasters)
+    {
+        /* MAME's cps1_cps_b_r: the raster counters */
+        if (offset == 0x0e)
+            return ((m.rast.counter[2] - raster_hpos() / 2) << 1 & 0x1fe) | (m.cps_b[0x0e / 2] & 1);
+        if (offset == 0x10 || offset == 0x12)
+        {
+            rast_sync();
+            return m.rast.counter[(offset >> 1) & 1] & 0x1ff;
+        }
+    }
     if ((int)offset == b->id_addr)
         return (uint16_t)b->id_value;
     if (b->mult_lo >= 0 && (int)offset == b->mult_lo)
@@ -391,6 +531,12 @@ static unsigned CPS_HOT(read_word)(unsigned a)
         const unsigned in = k == 0 ? in0() : m.dsw[k - 1];
         return (in << 8) | 0xff;
     }
+    if (o == 0x17a && m.hw->eeprom == CPS_EEPROM_PANG3)
+    {
+        /* Pang! 3's EEPROM, in the CPS-B's range (MAME's init_pang3b) */
+        cps_m68k_changes++;
+        return (unsigned)eeprom93c46_do(&m.eeprom, eeprom_now());
+    }
     if (o >= 0x140 && o < 0x180)
     {
         cps_m68k_changes++;
@@ -441,12 +587,46 @@ static void CPS_HOT(write_slow)(unsigned a, unsigned v, unsigned mask)
         cps_m68k_changes++;
         return;
     }
+    if (cps_wr[(a >> 16) & 0xff].type == CPS_PG_RAM)
+    {
+        /* the timekeeper's registers (m.hw->nvram) */
+        combine(&m.ram[o >> 1], v, mask & 0xff00);
+        if (mask & 0xff)
+            tk_write(o >> 1, (uint8_t)v);
+        return;
+    }
     if (cps_wr[(a >> 16) & 0xff].type != CPS_PG_IO)
         return;
     if (o >= 0x100 && o < 0x140)
         cps_a_w((o - 0x100) >> 1, v, mask);
+    else if (o == 0x17a && m.hw->eeprom == CPS_EEPROM_PANG3)
+    {
+        if (mask & 0xff)
+            eeprom93c46_write(&m.eeprom, v & 1, (v >> 6) & 1, (v >> 7) & 1, eeprom_now());
+    }
     else if (o >= 0x140 && o < 0x180)
-        combine(&m.cps_b[(o - 0x140) >> 1], v, mask);
+    {
+        const unsigned r = o - 0x140;
+        if (m.hw->rasters && (r == 0x0e || r == 0x10 || r == 0x12))
+            rast_sync(); /* the counters as of now, before the write */
+        combine(&m.cps_b[r >> 1], v, mask);
+        const unsigned d = m.cps_b[r >> 1];
+        if (m.hw->rasters && r == 0x0e)
+            m.rast.reload[2] = (uint16_t)(d >> 1 & 0xff);
+        else if (m.hw->rasters && (r == 0x10 || r == 0x12))
+        {
+            /* MAME's cps1_cps_b_w: bit 15 reloads the counter now */
+            m.rast.reload[(r >> 1) & 1] = (uint16_t)(d & 0x1ff);
+            if (d & 0x8000)
+                m.rast.counter[(r >> 1) & 1] = m.rast.reload[(r >> 1) & 1];
+        }
+        if (m.hw->rasters && (r == 0x0e || r == 0x10 || r == 0x12))
+        {
+            /* the next interrupt may have moved: the run planned again */
+            m.rast.cut = 1;
+            m68k_end_timeslice();
+        }
+    }
     else if (m.hw->qsound)
         ; /* no sound latches on the QSound board */
     else if (o >= 0x180 && o < 0x188)
@@ -540,6 +720,13 @@ static const hot_pages_t hot_pages[CPS_SET_COUNT] = {
     [CPS_SET_SLAMMAST] = {4, {64, 0, 65, 113}},
     [CPS_SET_MBOMBRD] = {4, {64, 0, 68, 67}},
     [CPS_SET_WOFCH] = {4, {0, 99, 1, 88}},
+    [CPS_SET_QAD] = {4, {10, 4, 29, 6}},
+    [CPS_SET_CWORLD2J] = {4, {0, 3, 15, 40}},
+    [CPS_SET_QTONO2J] = {4, {1, 6, 0, 3}},
+    [CPS_SET_POKONYAN] = {4, {32, 41, 33, 40}},
+    [CPS_SET_GULUNPA] = {4, {7, 0, 9, 4}},
+    [CPS_SET_PANG3] = {4, {32, 33, 35, 34}},
+    [CPS_SET_GANBARE] = {4, {0, 30, 9, 29}},
 };
 
 _Static_assert(CPS_RESERVED_BYTES ==
@@ -605,12 +792,10 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
         if (!m.events)
             return 0;
     }
-    if (m.hw->qsound)
-    {
-        if (!cps_qsound_start(slow))
-            return 0;
-        eeprom93c46_init(&m.eeprom, m.hw->clock);
-    }
+    if (m.hw->qsound && !cps_qsound_start(slow))
+        return 0;
+    if (m.hw->eeprom)
+        eeprom93c46_init(&m.eeprom, m.hw->clock, m.hw->eeprom == CPS_EEPROM_PANG3);
 
     /* the hottest pages of the program ROM, copied into SRAM */
     nhot = 0;
@@ -645,6 +830,15 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
         m68k_set_cpu_type(M68K_CPU_TYPE_68000);
         cpu_done = 1;
     }
+    /* the battery RAM: its contents as dumped (MAME's nvram_default), the
+     * clock started */
+    if (m.hw->nvram)
+    {
+        const uint8_t *d = m.part[CPS_P_NVRAM];
+        for (uint32_t n = 0; n < 0x8000; n++)
+            m.ram[n] = d && n < m.part_size[CPS_P_NVRAM] ? d[n] : 0xff;
+        tk_start();
+    }
     cps_sound_start();
     cps_reset();
     return 1;
@@ -669,20 +863,46 @@ const cps_stats_t *cps_stats(void)
     return &m.stats;
 }
 
-uint8_t *cps_eeprom(int *changed)
+uint32_t cps_backup_bytes(void)
 {
-    if (m.set < 0 || !m.hw->qsound)
-    {
-        if (changed)
-            *changed = 0;
-        return NULL;
-    }
-    if (changed)
-    {
-        *changed = m.eeprom.dirty;
-        m.eeprom.dirty = 0;
-    }
-    return m.eeprom.cells;
+    if (m.set < 0)
+        return 0;
+    return m.hw->eeprom ? CPS_EEPROM_BYTES : m.hw->nvram ? CPS_NVRAM_BYTES : 0;
+}
+
+void cps_backup_get(uint8_t *buf, uint32_t ofs, uint32_t n)
+{
+    const uint32_t size = cps_backup_bytes();
+    for (uint32_t k = 0; k < n && ofs + k < size; k++)
+        buf[k] = m.hw->eeprom ? m.eeprom.cells[ofs + k] : (uint8_t)m.ram[ofs + k];
+}
+
+void cps_backup_put(const uint8_t *buf, uint32_t ofs, uint32_t n)
+{
+    const uint32_t size = cps_backup_bytes();
+    for (uint32_t k = 0; k < n && ofs + k < size; k++)
+        if (m.hw->eeprom)
+            m.eeprom.cells[ofs + k] = buf[k];
+        else
+            tk_put(ofs + k, buf[k]);
+}
+
+void cps_backup_loaded(void)
+{
+    if (m.set < 0)
+        return;
+    if (m.hw->eeprom)
+        m.eeprom.dirty = 0; /* loading is not a change */
+    else if (m.hw->nvram)
+        tk_to_ram(); /* MAME's nvram_read: the clock's counters as they run */
+}
+
+int cps_backup_changed(void)
+{
+    if (m.set < 0 || !m.hw->eeprom || !m.eeprom.dirty)
+        return 0;
+    m.eeprom.dirty = 0;
+    return 1;
 }
 
 void cps_set_dips(const uint8_t *ports)
@@ -695,7 +915,11 @@ void cps_reset(void)
 {
     if (m.set < 0)
         return;
-    memset(m.ram, 0, sizeof(m.ram));
+    if (m.hw->nvram)
+        for (uint32_t n = 0; n < 0x8000; n++)
+            m.ram[n] &= 0x00ff; /* the battery RAM's bytes kept */
+    else
+        memset(m.ram, 0, sizeof(m.ram));
     memset(m.gfxram, 0, CPS_GFXRAM_BYTES);
     memset(m.cps_a, 0, sizeof(m.cps_a));
     memset(m.cps_b, 0, sizeof(m.cps_b));
@@ -712,14 +936,16 @@ void cps_reset(void)
     m.dial[0] = m.dial[1] = m.dial_start[0] = m.dial_start[1] = 0;
     done = debt = 0;
     irq_lines = 0;
+    /* MAME's init_rasters */
+    memset(&m.rast, 0, sizeof(m.rast));
+    m.rast.reload[0] = m.rast.reload[1] = 0x1ff;
     memset(&m.stats, 0, sizeof(m.stats));
     map_pages();
     cps_video_reset();
     if (m.hw->qsound)
-    {
         cps_qsound_reset();
+    if (m.hw->eeprom)
         eeprom93c46_reset(&m.eeprom); /* the cells kept */
-    }
     m68k_set_irq(0);
     m68k_pulse_reset();
 }
@@ -727,6 +953,113 @@ void cps_reset(void)
 /* ---------------------------------------------------------------------------
  * Running
  * ------------------------------------------------------------------------ */
+
+static void CPS_HOT(run_to)(int32_t end)
+{
+    while (done < end)
+    {
+        CPS_PROF_START(t1);
+        done += m68k_execute((int)(end - done));
+        CPS_PROF_ADD(11, t1);
+    }
+}
+
+/* MAME's raster_scanline at the start of line `line` (0 the first of the
+ * display's 262; vblank from 240): the counters counted, and the cycle in
+ * the line of the interrupt they raise, or -1 */
+static int32_t raster_line(int line)
+{
+    int pending = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        if (line == 0)
+            m.rast.counter[i] = m.rast.reload[i];
+        else
+            m.rast.counter[i] = (uint16_t)((m.rast.counter[i] - 1) & 0x1ff);
+        if (m.rast.counter[i] == 0)
+            pending = 1;
+    }
+    m.rast.counter[2] = m.rast.reload[2];
+    /* MAME: the counter's value x 2 pixels into the line */
+    return pending ? (int32_t)((uint32_t)m.rast.counter[2] * 2u * m.line_cycles / 512u) : -1;
+}
+
+/* the counters brought to line k of the frame, a line at a time */
+static void rast_step_to(int k)
+{
+    if (k >= CPS_LINES)
+        k = CPS_LINES - 1;
+    while (m.rast.k < k)
+    {
+        m.rast.k++;
+        const int32_t irq = raster_line((240 + m.rast.k) % CPS_LINES);
+        if (irq >= 0) /* MAME's adjust: the latest one counts */
+            m.rast.irq_at = (int32_t)((uint32_t)m.rast.k * m.line_cycles) + irq;
+    }
+}
+
+/* ... to the line of the 68000's instruction now */
+static void __attribute__((noinline)) rast_sync(void)
+{
+    rast_step_to((int)(cps_main_cycle_now() / m.line_cycles));
+}
+
+/* the cycle of the next interrupt the counters raise after line k, as they
+ * stand (a write to them plans again), or -1 for none in the frame */
+static int32_t rast_predict(void)
+{
+    uint16_t c[2] = {m.rast.counter[0], m.rast.counter[1]};
+    for (int k = m.rast.k + 1; k < CPS_LINES; k++)
+    {
+        int pending = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            c[i] = (240 + k) % CPS_LINES == 0 ? m.rast.reload[i] : (uint16_t)((c[i] - 1) & 0x1ff);
+            if (c[i] == 0)
+                pending = 1;
+        }
+        if (pending)
+            return (int32_t)((uint32_t)k * m.line_cycles + (uint32_t)m.rast.reload[2] * 2u * m.line_cycles / 512u);
+    }
+    return -1;
+}
+
+/* a frame of a game with raster interrupts (MAME's raster_scanline: the
+ * counters counted at the start of each line, from line 240, vblank; the
+ * interrupt raised in its line). The 68000 runs to the next interrupt in
+ * one go, not a line at a time, so that a wait loop longer than a line
+ * (Ganbare's task scheduler) is still seen and skipped; the counters are
+ * brought to the line of a read or write of them, which is the same. */
+static void __attribute__((noinline)) run_rasters(void)
+{
+    m.rast.k = -1;
+    m.rast.irq_at = -1;
+    rast_step_to(0);
+    for (;;)
+    {
+        const int32_t next = m.rast.irq_at >= 0 ? m.rast.irq_at : rast_predict();
+        const int32_t end = next >= 0 && next < (int32_t)m.frame_cycles ? next : (int32_t)m.frame_cycles;
+        m.rast.cut = 0;
+        while (done < end && !m.rast.cut)
+        {
+            CPS_PROF_START(t1);
+            done += m68k_execute((int)(end - done));
+            CPS_PROF_ADD(11, t1);
+        }
+        if (m.rast.cut)
+            continue;
+        if (end == (int32_t)m.frame_cycles && end != next)
+            break;
+        /* the interrupt: its line reached */
+        rast_step_to((int)((uint32_t)end / m.line_cycles));
+        m.rast.irq_at = -1;
+        irq_lines |= 1 << 4;
+        update_irq();
+        if (end >= (int32_t)m.frame_cycles)
+            break;
+    }
+    rast_step_to(CPS_LINES - 1); /* the frame's lines all counted */
+}
 
 void CPS_HOT(cps_run_frame)(uint32_t inputs)
 {
@@ -754,14 +1087,17 @@ void CPS_HOT(cps_run_frame)(uint32_t inputs)
     m.stats.main_irqs++;
 
     done = debt;
-    while (done < (int32_t)m.frame_cycles)
-    {
-        CPS_PROF_START(t1);
-        done += m68k_execute((int)m.frame_cycles - done);
-        CPS_PROF_ADD(11, t1);
-    }
+    if (m.hw->rasters)
+        run_rasters();
+    else
+        run_to((int32_t)m.frame_cycles);
     debt = done - (int32_t)m.frame_cycles;
     m.frame++;
+    if (m.hw->nvram && (m.tk.acc += 1000) >= TK_FRAME_MHZ)
+    {
+        m.tk.acc -= TK_FRAME_MHZ;
+        tk_tick();
+    }
     CPS_PROF_ADD(0, t0);
     if (m.nevents > (int)m.stats.max_events)
         m.stats.max_events = (uint32_t)m.nevents;

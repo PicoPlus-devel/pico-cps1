@@ -43,20 +43,27 @@ static int direct(const cps_romfile_t *f)
     return (f->kind == CPS_LD_BYTE || f->kind == CPS_LD_16WORD) && f->len1 == f->size;
 }
 
-/* the bytes of the region a file reaches, past its offset */
-static uint32_t span(const cps_romfile_t *f)
+/* the bytes of the region n bytes of a file reach, from where they go */
+static uint32_t reach(const cps_romfile_t *f, uint32_t n)
 {
     switch (f->kind)
     {
     case CPS_LD_16BYTE:
-        return 2 * f->size - 1;
+        return 2 * n - 1;
     case CPS_LD_64WORD:
-        return 4 * f->size - 6;
+        return 4 * n - 6;
     case CPS_LD_64BYTE:
-        return 8 * f->size - 7;
+        return 8 * n - 7;
     default:
-        return f->len1;
+        return n;
     }
+}
+
+/* the bytes of the region a file reaches past its offset; its rest after a
+ * ROM_CONTINUE (cont) is checked on its own */
+static uint32_t span(const cps_romfile_t *f)
+{
+    return reach(f, f->len1 < f->size ? f->len1 : f->size);
 }
 
 static uint8_t *dest(void *arg, int i)
@@ -68,7 +75,8 @@ static uint8_t *dest(void *arg, int i)
         return NULL;
     const uint32_t w = c->win[f->region];
     if (f->offset < w || f->offset - w + span(f) > c->size[f->region] ||
-        (f->len1 < f->size && (w || f->cont + (f->size - f->len1) > c->size[f->region])))
+        (f->len1 < f->size && f->cont != CPS_LD_IGNORE &&
+         (f->cont < w || f->cont - w + reach(f, f->size - f->len1) > c->size[f->region])))
     {
         c->failed = 1; /* a table error, or a file across the window's edge */
         return NULL;
@@ -87,12 +95,12 @@ static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
     s -= ofs; /* s[k]: byte k of the file */
     switch (f->kind)
     {
-    case CPS_LD_BYTE: /* with ROM_CONTINUE */
+    case CPS_LD_BYTE: /* with ROM_CONTINUE, or the rest ignored (ROM_IGNORE) */
         for (uint32_t k = ofs; k < end; k++)
             if (k < f->len1)
                 r[k] = s[k];
-            else
-                base[f->cont + (k - f->len1)] = s[k];
+            else if (f->cont != CPS_LD_IGNORE)
+                base[f->cont - c->win[f->region] + (k - f->len1)] = s[k];
         break;
     case CPS_LD_16BYTE:
         for (uint32_t k = ofs; k < end; k++)
@@ -102,9 +110,15 @@ static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
         for (uint32_t k = ofs; k < end; k++)
             r[k ^ 1] = s[k];
         break;
-    case CPS_LD_64WORD:
+    case CPS_LD_64WORD: /* the rest after a ROM_CONTINUE as the first part, from cont */
         for (uint32_t k = ofs; k < end; k++)
-            r[4 * (k & ~1u) + (k & 1)] = s[k];
+            if (k < f->len1)
+                r[4 * (k & ~1u) + (k & 1)] = s[k];
+            else
+            {
+                const uint32_t j = k - f->len1;
+                base[f->cont - c->win[f->region] + 4 * (j & ~1u) + (j & 1)] = s[k];
+            }
         break;
     case CPS_LD_64BYTE:
         for (uint32_t k = ofs; k < end; k++)
@@ -115,7 +129,7 @@ static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
 
 /* the bytes of a region (part of it in a window) made what the machine runs
  * from: the program's words to the host's order, the graphics decoded */
-static void finish(int r, uint8_t *p, uint32_t size);
+static void finish(const cps_hw_t *hw, int r, uint8_t *p, uint32_t from, uint32_t size);
 
 /* 8 bits of a plane, the leftmost pixel in bit 7, spread to bit 0 of 8
  * nibbles, the leftmost in the low one */
@@ -143,17 +157,58 @@ static void decode_gfx(uint8_t *g, uint32_t size)
     }
 }
 
-static void finish(int r, uint8_t *p, uint32_t size)
+/* Pang! 3's program (MAME's init_pang3): from 0x80000 the low byte of each
+ * word encrypted; p holds the region's bytes from `from`, words in the host's
+ * order */
+static void decrypt_pang3(uint8_t *p, uint32_t from, uint32_t size)
+{
+    uint16_t *w = (uint16_t *)p;
+    for (uint32_t a = from < 0x80000 ? 0x80000 : from; a + 1 < from + size && a < 0x100000; a += 2)
+    {
+        const unsigned src = w[(a - from) / 2];
+        unsigned dst = src & 0xff00;
+        if (src & 0x01)
+            dst ^= 0x04;
+        if (src & 0x02)
+            dst ^= 0x21;
+        if (src & 0x04)
+            dst ^= 0x01;
+        if (~src & 0x08)
+            dst ^= 0x50;
+        if (src & 0x10)
+            dst ^= 0x40;
+        if (src & 0x20)
+            dst ^= 0x06;
+        if (src & 0x40)
+            dst ^= 0x08;
+        if (~src & 0x80)
+            dst ^= 0x88;
+        w[(a - from) / 2] = (uint16_t)dst;
+    }
+}
+
+/* p: the region's bytes from `from` (a window), size of them */
+static void finish(const cps_hw_t *hw, int r, uint8_t *p, uint32_t from, uint32_t size)
 {
     if (r == CPS_R_MAIN)
+    {
         for (uint32_t k = 0; k + 1 < size; k += 2)
         {
             const uint8_t t = p[k];
             p[k] = p[k + 1];
             p[k + 1] = t;
         }
+        if (hw->crypt == CPS_CRYPT_PANG3)
+            decrypt_pang3(p, from, size);
+    }
     else if (r == CPS_R_GFX)
+    {
+        /* MAME's ROM_FILL, after the files (Gulun.Pa!'s patch of a bad dump) */
+        for (uint32_t k = 0; k < hw->fill_len; k++)
+            if (hw->fill_ofs + k >= from && hw->fill_ofs + k < from + size)
+                p[hw->fill_ofs + k - from] = hw->fill_val;
         decode_gfx(p, size);
+    }
 }
 
 /* the part each region is: a set has the OKI6295's samples or the QSound's,
@@ -161,6 +216,7 @@ static void finish(int r, uint8_t *p, uint32_t size)
 static const uint8_t region_part[CPS_R_COUNT] = {
     [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX,    [CPS_R_AUDIO] = CPS_P_AUDIO,
     [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = CPS_P_OKI, [CPS_R_DSP] = CPS_P_DSP,
+    [CPS_R_NVRAM] = CPS_P_NVRAM,
 };
 
 uint32_t cps_part_size(cps_set_id_t set, int v, cps_part_t part)
@@ -223,7 +279,7 @@ cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const ch
 
     for (int r = 0; r < CPS_R_COUNT; r++)
         if (c.region[r])
-            finish(r, c.region[r], c.size[r]);
+            finish(hw, r, c.region[r], 0, c.size[r]);
 
     for (int r = 0; r < CPS_R_COUNT; r++)
         if (c.region[r])
@@ -281,6 +337,6 @@ int cps_load_window(cps_set_id_t set, int v, const cps_io_t *io, const char *dir
     const cps_files_t got = cps_load_files(set, want, io, dir, dest, put, NULL, &c);
     if (c.failed || got != want)
         return 0;
-    finish(r, buf, size);
+    finish(hw, r, buf, ofs, size);
     return 1;
 }

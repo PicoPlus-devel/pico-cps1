@@ -76,11 +76,26 @@ static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int
                 in |= cab[i];
         return in;
     }
+    if (buttons == 4)
+    {
+        /* the quiz games' four answers: clockwise from the left on a
+         * diamond (Y, X, A, B), along the lower row and then X on a Mega
+         * Drive pad (A, B, C, X); no rapid fire */
+        static const uint32_t diamond[4] = {CPS_PAD_Y, CPS_PAD_X, CPS_PAD_A, CPS_PAD_B};
+        static const uint32_t rows[4] = {CPS_PAD_A, CPS_PAD_B, CPS_PAD_C, CPS_PAD_X};
+        static const uint32_t cab[4] = {CPS_IN_B1, CPS_IN_B2, CPS_IN_B3, CPS_IN_B4};
+        const uint32_t *k = (pad & CPS_PAD_DIAMOND) ? diamond : rows;
+        for (int i = 0; i < 4; i++)
+            if (pad & k[i])
+                in |= cab[i];
+        return in;
+    }
     const int a = (pad & CPS_PAD_A) && (!rapid_a || rapid_phase);
     if (pad & CPS_PAD_Y || a)
         in |= CPS_IN_B1;
-    if (buttons >= 2 && (pad & (CPS_PAD_B | CPS_PAD_X)))
-        in |= CPS_IN_B2;
+    /* one button (Pang! 3): every face button */
+    if (pad & (CPS_PAD_B | CPS_PAD_X))
+        in |= buttons >= 2 ? CPS_IN_B2 : CPS_IN_B1;
     /* a third button: the shoulder buttons (as Mega Man X's weapon change
      * on the SNES), a Mega Drive pad's C (and Z) */
     if ((controls & CPS_CTRL_3B) && (pad & (CPS_PAD_L | CPS_PAD_R | CPS_PAD_C | CPS_PAD_Z)))
@@ -175,6 +190,11 @@ uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int 
     {
         a = four_way(a, &s->dir_prev[0]);
         b = four_way(b, &s->dir_prev[1]);
+    }
+    if ((controls & CPS_CTRL_SERVICE) && (a & (CPS_IN_UP | CPS_IN_DOWN)))
+    {
+        a &= ~(uint32_t)(CPS_IN_UP | CPS_IN_DOWN);
+        in |= CPS_IN_SERVICE;
     }
     /* buttons 4-6 have bits of their own, player 2's above player 1's */
     const uint32_t xb = CPS_IN_X4 | CPS_IN_X5 | CPS_IN_X6;

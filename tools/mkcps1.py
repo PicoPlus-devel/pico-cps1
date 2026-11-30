@@ -26,7 +26,7 @@ import re
 import sys
 
 REGIONS = {"maincpu": "CPS_R_MAIN", "gfx": "CPS_R_GFX", "audiocpu": "CPS_R_AUDIO", "oki": "CPS_R_OKI",
-           "qsound": "CPS_R_QSOUND", "dsp": "CPS_R_DSP"}
+           "qsound": "CPS_R_QSOUND", "dsp": "CPS_R_DSP", "timekeeper": "CPS_R_NVRAM"}
 # The QSound board's DSP has a ROM of its own, which MAME loads with the
 # device (qsoundhle.cpp, from qsound.zip), not with the games: a file of
 # every QSound set here, found in qsound.zip next to the game's zip. The
@@ -86,7 +86,9 @@ def parse_roms(src):
                 if region in IGNORED_REGIONS:
                     files.append([region, f.group(1), f.group(2), 0, 0, 0, []])
                     continue
-                if f.group(1) not in KINDS or f.group(5) == "NO_DUMP" or f.group(5).startswith("BAD_DUMP"):
+                # a BAD_DUMP with its CRC is the file there is (Gulun.Pa!'s ROM 4,
+                # which a ROM_FILL then patches): loaded as it is
+                if f.group(1) not in KINDS or f.group(5) == "NO_DUMP":
                     # an error only for the sets asked for (main)
                     files.append([region, "?" + f.group(1) + " " + f.group(5), f.group(2), 0, 0, 0, []])
                     continue
@@ -97,6 +99,11 @@ def parse_roms(src):
             if c:
                 files[-1][6].append((num(c.group(1)), num(c.group(2))))
                 continue
+            ig = re.match(r"ROM_IGNORE\s*\(\s*([^)]+)\)", line)
+            if ig and region not in IGNORED_REGIONS:
+                # the file's rest not loaded (Pang! 3's sound ROM): an offset of -1
+                files[-1][6].append((-1, num(ig.group(1))))
+                continue
             sc = re.match(r'ROM_COPY\(\s*"gfx",\s*([^,]+),\s*([^,]+),\s*([^)]+)\)', line)
             if sc and region == "stars":
                 if num(sc.group(2)) != 0 or num(sc.group(3)) != 0x8000:
@@ -106,6 +113,11 @@ def parse_roms(src):
             if re.match(r"ROM_LOAD", line) and region not in IGNORED_REGIONS:
                 # a file line not understood: an error for the sets asked for
                 files.append([region, "?unparsed " + line.split("(")[0], "", 0, 0, 0, []])
+                continue
+            fl = re.match(r"ROM_FILL\s*\(\s*([^,]+),\s*([^,]+),\s*([^)]+)\)", line)
+            if fl and region == "gfx":
+                # bytes of the graphics set after loading (before decoding)
+                regions.setdefault("fills", []).append((num(fl.group(1)), num(fl.group(2)), num(fl.group(3))))
                 continue
             if re.match(r"ROM_(RELOAD|IGNORE|FILL|COPY|LOAD32)", line) and region not in IGNORED_REGIONS:
                 files.append([region, "?" + line.split("(")[0], "", 0, 0, 0, []])
@@ -195,7 +207,10 @@ def main():
                 files = files + [["dsp", "ROM_LOAD", QSOUND_DSP[0], 0, QSOUND_DSP[2], QSOUND_DSP[1], []]]
                 regions = dict(regions, dsp=(QSOUND_DSP[2], "0"))
             rsz = {}
-            for region, (size, flags, *_) in regions.items():
+            for region, info in regions.items():
+                if region == "fills":
+                    continue
+                size, flags = info[0], info[1]
                 if region in REGIONS:
                     rsz[region] = [size, "ERASEFF" in flags]
             # the star layers' ROM: 32 KB of the graphics, copied
@@ -221,9 +236,12 @@ def main():
                     main_end = max(main_end, end)
                 if len(cont) > 1:
                     raise SystemExit("%s: %s has %d ROM_CONTINUEs" % (s, name, len(cont)))
-                if cont and kind != "ROM_LOAD":
+                # ROM_CONTINUE: the file's rest at another offset (Pang! 3's
+                # graphics: each half of a file to its own word of the rows)
+                if cont and kind not in ("ROM_LOAD", "ROM_LOAD64_WORD") or (cont and cont[0][0] < 0 and kind != "ROM_LOAD"):
                     raise SystemExit("%s: %s: ROM_CONTINUE with %s" % (s, name, kind))
-                key = (crc, total, REGIONS[region], KINDS[kind], off, length, cont[0][0] if cont else 0)
+                key = (crc, total, REGIONS[region], KINDS[kind], off, length,
+                       (0xffffffff if cont[0][0] < 0 else cont[0][0]) if cont else 0)
                 same = [k for k in entries if k[0] == crc and k[1] == total and k != key]
                 if same:
                     raise SystemExit("%s: %s (crc %08x) placed differently in two variants" % (s, name, crc))
@@ -261,21 +279,36 @@ def main():
                 used_mappers.append(mp)
             if g["machine"] not in CLOCKS:
                 raise SystemExit("%s: machine %s" % (s, g["machine"]))
-            qsound = "0"
+            qsound, eeprom, crypt, nvram, rasters = "0", "0", "0", "0", 0
             if g["machine"] == "qsound":
                 if g["init"] not in KABUKI:
                     raise SystemExit("%s: QSound without the Kabuki keys (%s)" % (s, g["init"]))
                 qsound = KABUKI[g["init"]]
+                eeprom = "CPS_EEPROM_QSOUND"
+            elif g["init"] == "init_ganbare":
+                # the low bytes of the work RAM are an M48T35 timekeeper's
+                # (MAME's ganbare_ram_r/w), its contents dumped
+                nvram = "CPS_NVRAM_M48T35"
+                rasters = 1  # MAME's init_rasters: no vblank interrupt of its own
+            elif g["init"] == "init_pang3":
+                # the program's low bytes from 0x80000 encrypted, the EEPROM
+                # in the CPS-B's range (MAME's init_pang3, init_pang3b)
+                eeprom, crypt = "CPS_EEPROM_PANG3", "CPS_CRYPT_PANG3"
             elif g["init"] != "empty_init":
                 raise SystemExit("%s: init %s not supported" % (s, g["init"]))
             raw = 1 if "audiorom_raw" in roms[s][1] else 0
+            fills = roms[s][1].get("fills", [])
+            if len(fills) > 1 or any(f[1] > 0xffff for f in fills):
+                raise SystemExit("%s: fills %s not supported" % (s, fills))
+            fill = fills[0] if fills else (0, 0, 0)
             rs = sizes[vi]
             regs = ", ".join("[%s] = 0x%x" % (REGIONS[r], rs[r][0]) for r in REGIONS if r in rs)
             ff = " | ".join("(1u << %s)" % REGIONS[r] for r in REGIONS if r in rs and rs[r][1]) or "0"
             body.append("    /* %s: %s (%s, %s) */" % (s, g["title"], g["machine"], g["rot"]))
-            body.append("    {%d, &cpsb_%s, &%s, 0x%02x, 0x%02x, 0x%02x, 0x%02x, {%s}, %s, %d, 0x%06x, %s, %d}," %
+            body.append("    {%d, &cpsb_%s, &%s, 0x%02x, 0x%02x, 0x%02x, 0x%02x, {%s}, %s, %d, 0x%06x, %s, %d, "
+                        "0x%06x, %d, 0x%02x, %s, %s, %s, %d}," %
                         (CLOCKS[g["machine"]], cb, mp, extra[0], extra[1], extra[2], extra[3], regs, ff,
-                         stars[vi] is not None, stars[vi] or 0, qsound, raw))
+                         stars[vi] is not None, stars[vi] or 0, qsound, raw, fill[0], fill[1], fill[2], eeprom, crypt, nvram, rasters))
             ports, ctrl = cps1_inputs.resolve(g["input"], macros, blocks)
             if ctrl0 is None:
                 ctrl0 = ctrl

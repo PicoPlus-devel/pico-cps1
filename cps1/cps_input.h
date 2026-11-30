@@ -13,6 +13,11 @@
  *   punches on Y, X and L, the short, forward and roundhouse kicks on B, A
  *   and R, as the SNES version has them; on a Mega Drive pad with six
  *   buttons the punches on X, Y and Z, the kicks on A, B and C.
+ *   The quiz games, four answer buttons: Y, X, A and B (clockwise from
+ *   the left); on a Mega Drive pad A, B, C and X.
+ *   Pang! 3, one button: any face button fires.
+ *   Ganbare! Marine Kun: up and down press the service switch, which moves
+ *   through the game's own test menu (START confirms there).
  *   SELECT       coin, when released, unless another button was pressed
  *                while it was held (SELECT + START opens the settings menu)
  *   START        1 player start; START on the second controller: 2 players

@@ -57,5 +57,12 @@ shot punisher 4000 # after the story of the introduction
 shot slammast 900
 shot mbombrd 1000
 shot wofch 700
+shot qad 4100 # after the story of the introduction
+shot cworld2j 4600
+shot qtono2j 3200
+shot pokonyan 1500
+shot gulunpa 400
+shot pang3 1000
+shot ganbare 1500
 
 python3 pico_shared/tools/mkcarousel.py tools/carousel.txt "$out" .

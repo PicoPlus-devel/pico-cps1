@@ -8,6 +8,9 @@ The emulated board in this directory is built from these sources:
       memory map, the CPS-A and CPS-B registers, the palette copy and the
       sprite table latched at vblank. Written for this project, from
       pico-robocop2's core; GNU General Public License v3.0 (see ../LICENSE).
+      Its M48T35 timekeeper (Ganbare! Marine Kun) is MAME's
+      src/devices/machine/timekpr.cpp and timehelp.h (license BSD-3-Clause,
+      copyright-holders Aaron Giles, smf), translated to C.
 
   cps_video.c
       After MAME's cps1_v.cpp (screen_update_cps1, render_layers, the tile
@@ -42,8 +45,8 @@ The emulated board in this directory is built from these sources:
 
   eeprom93c46.c, eeprom93c46.h
       MAME's src/devices/machine/eepromser.cpp and eeprom.cpp for the 93C46
-      in 8-bit mode (license BSD-3-Clause, copyright-holders Aaron Giles),
-      translated to C.
+      in 8-bit and 16-bit mode (license BSD-3-Clause, copyright-holders Aaron
+      Giles), translated to C.
 
   cps_load.c, cps_sets.c
       After MAME's cps1.cpp (license as above): the ROM layouts, the graphics

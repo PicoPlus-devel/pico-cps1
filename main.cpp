@@ -814,11 +814,14 @@ static void dipSet(int choice)
 }
 
 // ---------------------------------------------------------------------------
-// The QSound games' EEPROM: their settings, which they change in their own
+// What a game keeps across power-offs (cps_backup_bytes): the EEPROM of the
+// QSound games and Pang! 3, their settings, which they change in their own
 // test menu (the settings menu's Test menu row holds the test switch for a
-// second). GAMESAVEDIR/CPS1/<version>.EEP, its 128 bytes: read when the game
-// starts, written two seconds after the game last changed it, and before the
-// settings menu opens (which can return to pico-bootLoader).
+// second); Ganbare's battery RAM, its settings and bookkeeping.
+// GAMESAVEDIR/CPS1/<version>.EEP (128 bytes) or .NV (32 KB): read when the
+// game starts; written before the settings menu opens (which can return to
+// pico-bootLoader), and the EEPROM two seconds after the game last changed
+// it (the battery RAM the game writes all the time).
 // ---------------------------------------------------------------------------
 static int eepromSaveIn = 0; // frames to the write, or 0
 static int testHold = 0;     // frames the test switch is still held
@@ -826,37 +829,50 @@ static bool testRequested = false;
 
 static void eepromPath(char *buf, size_t n, int set)
 {
-    snprintf(buf, n, SAVEDIR "/%s.EEP", cps_sets[set].variant_set[available[set]]);
+    snprintf(buf, n, SAVEDIR "/%s.%s", cps_sets[set].variant_set[available[set]],
+             cps_backup_bytes() > CPS_EEPROM_BYTES ? "NV" : "EEP");
 }
+
+// a file of the backup memory's size, read or written in pieces
+static const UINT eepromPiece = 512;
 
 static void loadEeprom(int set)
 {
-    uint8_t *cells = cps_eeprom(nullptr);
+    const uint32_t size = cps_backup_bytes();
     eepromSaveIn = 0;
     testHold = 0;
-    if (!cells || !sdOk)
+    if (!size || !sdOk)
         return;
     char path[48];
     eepromPath(path, sizeof(path), set);
     FIL *fil = (FIL *)Frens::f_malloc(sizeof(FIL));
+    // the file only when it is whole; else the chip as erased (the game
+    // writes its defaults) or the battery RAM as dumped
     if (fil && f_open(fil, path, FA_READ) == FR_OK)
     {
-        uint8_t buf[CPS_EEPROM_BYTES];
-        UINT n = 0;
-        if (f_read(fil, buf, sizeof(buf), &n) == FR_OK && n == sizeof(buf))
-            memcpy(cells, buf, sizeof(buf)); // else the chip as erased: the game writes its defaults
+        if (f_size(fil) == size)
+        {
+            uint8_t buf[eepromPiece];
+            for (uint32_t ofs = 0; ofs < size; ofs += eepromPiece)
+            {
+                const UINT want = size - ofs < eepromPiece ? (UINT)(size - ofs) : eepromPiece;
+                UINT n = 0;
+                if (f_read(fil, buf, want, &n) != FR_OK || n != want)
+                    break;
+                cps_backup_put(buf, ofs, want);
+            }
+        }
         f_close(fil);
     }
     Frens::f_free(fil);
-    int changed;
-    cps_eeprom(&changed); // loading is not a change
+    cps_backup_loaded();
 }
 
 static void saveEeprom()
 {
     eepromSaveIn = 0;
-    const uint8_t *cells = cps_eeprom(nullptr);
-    if (!cells || !sdOk || running < 0)
+    const uint32_t size = cps_backup_bytes();
+    if (!size || !sdOk || running < 0)
         return;
     char path[48];
     eepromPath(path, sizeof(path), running);
@@ -865,10 +881,17 @@ static void saveEeprom()
     FIL *fil = (FIL *)Frens::f_malloc(sizeof(FIL));
     if (fil && f_open(fil, path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK)
     {
-        UINT bw;
-        f_write(fil, cells, CPS_EEPROM_BYTES, &bw);
+        uint8_t buf[eepromPiece];
+        for (uint32_t ofs = 0; ofs < size; ofs += eepromPiece)
+        {
+            const UINT want = size - ofs < eepromPiece ? (UINT)(size - ofs) : eepromPiece;
+            UINT bw;
+            cps_backup_get(buf, ofs, want);
+            if (f_write(fil, buf, want, &bw) != FR_OK || bw != want)
+                break;
+        }
         f_close(fil);
-        printf("EEPROM saved: %s\n", path);
+        printf("Saved: %s\n", path);
     }
     Frens::f_free(fil);
 }
@@ -876,8 +899,7 @@ static void saveEeprom()
 // Once a frame of a running game.
 static void eepromFrame()
 {
-    int changed;
-    if (cps_eeprom(&changed) && changed)
+    if (cps_backup_changed())
         eepromSaveIn = 120;
     else if (eepromSaveIn && --eepromSaveIn == 0)
         saveEeprom();
@@ -950,20 +972,25 @@ static void startDips(int set, int variant)
             dipOptions[k] = {dips[k].label, dips[k].help, dips[k].count, dips[k].names,
                              cps_dip_choice(&dips[k], defaults), dipGets[k], dipSets[k]};
     }
-    dipOptions[menuDips] = {"68000 speed", "68000 speed. Saving restarts game", 2, speedNames, 1, speedGet, speedSet};
+    dipOptions[menuDips] = {"68000 speed", "68000 speed. Saving restarts game", 2, speedNames,
+                            (cps_sets[set].controls & CPS_CTRL_ARCADE_CPU) ? 0 : 1, speedGet, speedSet};
     int rows = menuDips + 1;
-    if (cps_eeprom(nullptr) && rows < MENU_MAX_EMULATOR_OPTIONS)
-        dipOptions[rows++] = {"Test menu", "The game's own settings (EEPROM)", 2, testNames, 0, testGet, testSet};
+    if (cps_backup_bytes() && rows < MENU_MAX_EMULATOR_OPTIONS)
+        dipOptions[rows++] = {"Test menu", cps_backup_bytes() > CPS_EEPROM_BYTES
+                                               ? "The game's own settings (battery RAM)"
+                                               : "The game's own settings (EEPROM)",
+                              2, testNames, 0, testGet, testSet};
     menuSetEmulatorOptions(dipOptions, rows);
     cps_set_dips(dipPorts);
 }
 
-// The set's 68000 speed as its file keeps it (fast without a line).
+// The set's 68000 speed as its file keeps it (without a line: fast, or MAME's
+// for a set with CPS_CTRL_ARCADE_CPU).
 static bool readSpeed(int set)
 {
     uint8_t ports[CPS_MAX_VARIANTS][CPS_DIP_PORTS];
     bool have[CPS_MAX_VARIANTS] = {};
-    bool fast = true;
+    bool fast = !(cps_sets[set].controls & CPS_CTRL_ARCADE_CPU);
     readDipFile(set, ports, have, &fast);
     return fast;
 }
@@ -1298,9 +1325,9 @@ static void startSet(int set)
     g_settings_visibility_tm[MOPT_TATE_MODE] = g_settings_visibility_tm_quit[MOPT_TATE_MODE] =
         cps_sets[set].vertical ? 1 : 0;
     writeLastSet(set);
-    printf("Started %s (%s) in %lu ms; %lu bytes kept in SRAM\n", cps_sets[set].title,
+    printf("Started %s (%s) in %lu ms; %lu bytes kept in SRAM; the 68000 %s\n", cps_sets[set].title,
            cps_sets[set].variant_set[v], (unsigned long)((Frens::time_us() - t0) / 1000),
-           (unsigned long)cps_fast_bytes());
+           (unsigned long)cps_fast_bytes(), cpuFast ? "fast" : "at arcade speed");
 #if CPS_FRAME_STATS
     {
         // the graphics' fetch: 2 KB in 128-byte copies, in one copy, in
@@ -2592,8 +2619,10 @@ static void processPerFrame()
     if (showSettings)
     {
         showSettings = false;
-        if (eepromSaveIn)
-            saveEeprom(); // the menu can return to pico-bootLoader
+        // the menu can return to pico-bootLoader: an EEPROM's change not
+        // yet written, the battery RAM always
+        if (eepromSaveIn || cps_backup_bytes() > CPS_EEPROM_BYTES)
+            saveEeprom();
         waitSound(); // core1 idle: Reset Game resets the sound board from here
         audioPending = false;
         g_settings_visibility =

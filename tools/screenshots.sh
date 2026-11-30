@@ -67,6 +67,14 @@ for gf in wof:3400 dino:3000 punisher:3200 slammast:3000 mbombrd:3100 wofch:3500
   ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 100 "$OUT/$g" "${coin[@]}" --start 2500 --play 2600 > /dev/null 2>&1
   shot "$g" "$f" "$g"
 done
+# the quiz games at a question, Pokonyan!, Gulun.Pa!, Pang! 3 and Ganbare!
+# Marine Kun in play
+for gf in qad:3300 cworld2j:3300 qtono2j:3300 pokonyan:3300 gulunpa:3300 pang3:3300 ganbare:2400; do
+  g=${gf%%:*}
+  f=${gf##*:}
+  ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 100 "$OUT/$g" --coin 2000 --start 2100 --play 2200 > /dev/null 2>&1
+  shot "$g" "$f" "$g"
+done
 # the vertical games, upright
 for gf in 1941:3300 mercs:2850 varth:3000; do
   g=${gf%%:*}
