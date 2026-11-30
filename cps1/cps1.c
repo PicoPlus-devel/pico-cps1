@@ -49,7 +49,18 @@ static const uint16_t zero_page[2048];
  * ROM, in order of how much they are read (the host harness's --profile of
  * attract mode and scripted play): per set. */
 #define NHOT_MAX 16
-static uint16_t *hot_copy[CPS_FETCH_PAGES]; /* by ROM offset / 4 KB: the SRAM copy, or NULL */
+static uint16_t *hot_copy[NHOT_MAX]; /* the SRAM copies */
+static uint16_t hot_page[NHOT_MAX];  /* their ROM offset / 4 KB */
+static int nhot;
+
+/* the SRAM copy of a page of the ROM, or NULL */
+static const uint16_t *hot_copy_of(int page)
+{
+    for (int i = 0; i < nhot; i++)
+        if (hot_page[i] == page)
+            return hot_copy[i];
+    return NULL;
+}
 
 #if CPS_FRAME_STATS
 uint32_t cps_prof[CPS_NPROF];
@@ -199,7 +210,10 @@ static void map_pages(void)
     {
         const uint32_t ro = (uint32_t)page << 12;
         if (ro < rom_size)
-            cps_fetch_page[page] = hot_copy[page] ? hot_copy[page] : rom + ro / 2;
+        {
+            const uint16_t *hot = hot_copy_of(page);
+            cps_fetch_page[page] = hot ? hot : rom + ro / 2;
+        }
         else
             cps_fetch_page[page] = zero_page;
     }
@@ -229,15 +243,12 @@ static void CPS_HOT(build_palette)(void)
     {
         if ((ctrl >> page) & 1)
         {
-            uint16_t *d = &m.pal[page * 0x200];
-            for (int k = 0; k < 0x200; k++)
-                d[k] = m.gfxram[(src + (uint32_t)k) & wmask];
+            cps_palette_page(page, src & wmask);
             src += 0x200;
         }
         else if (src != base)
             src += 0x200;
     }
-    m.palette_dirty = 1;
     m.stats.palette_copies++;
     CPS_PROF_ADD(9, t0);
 }
@@ -450,8 +461,7 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
     }
 
     /* the hottest pages of the program ROM, copied into SRAM */
-    for (int i = 0; i < CPS_FETCH_PAGES; i++)
-        hot_copy[i] = NULL;
+    nhot = 0;
     const hot_pages_t *hot = &hot_pages[set];
     for (int i = 0; i < hot->n && i < NHOT_MAX; i++)
     {
@@ -462,7 +472,8 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
         if (!copy)
             break;
         memcpy(copy, parts[CPS_P_MAIN] + ro, 4096);
-        hot_copy[ro >> 12] = copy;
+        hot_copy[nhot] = copy;
+        hot_page[nhot++] = (uint16_t)(ro >> 12);
         m.fast_bytes += 4096;
     }
 
@@ -517,7 +528,7 @@ void cps_reset(void)
     memset(m.gfxram, 0, CPS_GFXRAM_BYTES);
     memset(m.cps_a, 0, sizeof(m.cps_a));
     memset(m.cps_b, 0, sizeof(m.cps_b));
-    memset(m.pal, 0, sizeof(m.pal));
+    cps_palette_clear();
     memset(m.sprbuf, 0, sizeof(m.sprbuf));
     /* MAME's video_start: the CPS-A's bases at power-on */
     m.cps_a[CPS_A_OBJ_BASE] = 0x9200;
@@ -525,7 +536,6 @@ void cps_reset(void)
     m.cps_a[CPS_A_SCROLL2_BASE] = 0x9040;
     m.cps_a[CPS_A_SCROLL3_BASE] = 0x9080;
     m.cps_a[CPS_A_OTHER_BASE] = 0x9100;
-    m.palette_dirty = 1;
     m.nevents = 0;
     m.frame = 0;
     m.dial[0] = m.dial[1] = m.dial_start[0] = m.dial_start[1] = 0;

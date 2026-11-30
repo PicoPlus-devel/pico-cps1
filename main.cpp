@@ -113,9 +113,10 @@ FRENS_ATTRACT_DIRS_PSRAM(CPS_ATTRACT_DIRS(ROMROOT));
 
 // SRAM the core keeps for good: the main CPU's most read pages of program ROM
 // (see cps_start). A fixed arena, so that its cost shows at link time, and the heap
-// the drivers need is never taken.
+// the drivers need is never taken. Six pages: with the graphics fetched past the
+// XIP cache (cps1/cps_fetch.c), eight did not run the 68000 any faster.
 #ifndef CPS_ARENA_SIZE
-#define CPS_ARENA_SIZE (32 * 1024)
+#define CPS_ARENA_SIZE (24 * 1024)
 #endif
 
 static int16_t audioBuf[2 * SAMPLES_PER_FRAME]; // stereo, interleaved
@@ -397,6 +398,13 @@ static void drawFailedScreen(int set, const char *why)
 // that games added later in the table do not change which one it is).
 static int readLastSet()
 {
+#ifdef CPS_FORCE_SET
+    // a build for timing on the board (CMake CPS_FORCE_SET): this set, after
+    // the list's wait, whatever was played last
+    for (int s = 0; s < CPS_SET_COUNT; s++)
+        if (strcmp(CPS_FORCE_SET, cps_sets[s].folder) == 0)
+            return s;
+#endif
     FIL *fil = (FIL *)Frens::f_malloc(sizeof(FIL));
     int set = 0;
     char name[16] = {};
@@ -777,6 +785,10 @@ static void startDips(int set, int variant)
 // ---------------------------------------------------------------------------
 static void waitSound();
 
+#if CPS_FRAME_STATS
+extern "C" void cps_fetch_bench(uint32_t *cycles); // cps_video.c: the graphics' fetch timed
+#endif
+
 // The data of the set started last, when built in PSRAM: freed before another
 // set is loaded (the machine is not running then).
 static const uint8_t *psramParts[CPS_P_COUNT];
@@ -823,6 +835,20 @@ static void startSet(int set)
     printf("Started %s (%s) in %lu ms; %lu bytes kept in SRAM\n", cps_sets[set].title,
            cps_sets[set].variant_set[v], (unsigned long)((Frens::time_us() - t0) / 1000),
            (unsigned long)cps_fast_bytes());
+#if CPS_FRAME_STATS
+    {
+        // the graphics' fetch: 2 KB in 128-byte copies, in one copy, in
+        // 64-byte copies by the DMA; read by the CPU through the cache in
+        // 128-byte tiles
+        uint32_t c[5] = {};
+        cps_fetch_bench(c);
+        const uint32_t mhz = clock_get_hz(clk_sys) / 1000000;
+        printf("Fetch test, 2 KB: DMA 128 B pieces %lu us, one piece %lu us, 64 B pieces %lu us; CPU tiles %lu us; "
+               "%lu words wrong\n",
+               (unsigned long)(c[0] / mhz), (unsigned long)(c[1] / mhz), (unsigned long)(c[2] / mhz),
+               (unsigned long)(c[3] / mhz), (unsigned long)c[4]);
+    }
+#endif
     cps_pads_reset(&pads);
     state = State::Game;
 }
@@ -1329,7 +1355,7 @@ static void frameskipUpdate(uint32_t drawUs)
 
 // cps_internal.h's profiling: cycles per part of a frame, from the DWT cycle
 // counter
-extern "C" uint32_t cps_prof[13];
+extern "C" uint32_t cps_prof[15];
 
 // Musashi's instruction hook (CPS_M68K_PROFILE): the 68000's instructions,
 // for the frame with the longest run
@@ -1468,6 +1494,16 @@ static void statsAdd(uint32_t emu, uint32_t draw)
                (unsigned long)(cps_prof[6] / mhz / stats.frames), (unsigned long)(cps_prof[7] / mhz / stats.frames),
                (unsigned long)(cps_prof[8] / mhz / stats.frames));
         {
+            // the drawing per picture drawn (the parts above are per frame)
+            const uint32_t pics = stats.frames > stats.skipped ? stats.frames - stats.skipped : 1, q = mhz * pics;
+            printf("  a picture us: draw %lu (listing %lu, waits for the graphics %lu; scroll1 %lu, scroll2 %lu, "
+                   "scroll3 %lu, sprites %lu), %lu pictures\n",
+                   (unsigned long)(cps_prof[4] / q), (unsigned long)(cps_prof[13] / q),
+                   (unsigned long)(cps_prof[14] / q), (unsigned long)(cps_prof[5] / q),
+                   (unsigned long)(cps_prof[6] / q), (unsigned long)(cps_prof[7] / q), (unsigned long)(cps_prof[8] / q),
+                   (unsigned long)pics);
+        }
+        {
             const uint32_t e = stats.emu_sum / stats.frames / 100, d = stats.draw_sum / stats.frames / 100;
             const uint32_t i = stats.idle_min / 100, so = cps_prof[1] / mhz / stats.frames / 100;
             const uint32_t t = (cps_prof[5] + cps_prof[6] + cps_prof[7]) / mhz / stats.frames / 100,
@@ -1478,7 +1514,7 @@ static void statsAdd(uint32_t emu, uint32_t draw)
                      (unsigned long)(p / 10), (unsigned long)(p % 10), (unsigned long)(i / 10),
                      (unsigned long)(i % 10), (unsigned long)(so / 10), (unsigned long)(so % 10));
         }
-        memset(cps_prof, 0, sizeof(uint32_t) * 13);
+        memset(cps_prof, 0, sizeof(uint32_t) * 15);
         const cps_stats_t *st = cps_stats();
         printf("  machine: pc %06lx/%04lx, sprites %lu, latch writes %lu, sound events max %lu, spins %lu/%lu, "
                "palette copies %lu, audio rms %lu\n",

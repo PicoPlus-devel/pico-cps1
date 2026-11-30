@@ -115,8 +115,6 @@ typedef struct
     uint8_t *stars;       /* CPS_STARS_BYTES, from `slow`; for the sets with stars */
     uint16_t cps_a[0x20];
     uint16_t cps_b[0x20];
-    uint16_t pal[CPS_PAL_ENTRIES]; /* as the CPS-B copied it from the graphics RAM */
-    uint8_t palette_dirty;
     uint16_t sprbuf[0x400]; /* the sprite table latched at the last vblank */
 
     uint8_t dsw[CPS_DIP_PORTS];
@@ -148,6 +146,26 @@ static inline uint16_t *cps_base(int reg, uint32_t boundary)
 /* cps_video.c */
 void cps_video_init(void);
 void cps_video_reset(void);
+/* the CPS-B's copy of palette page `page` from the graphics RAM at word
+ * src, converted as it is copied (MAME keeps the copy and converts it when
+ * drawing, which comes after the frame's copies here: the same colours);
+ * all colours 0 (a reset) */
+void cps_palette_page(int page, uint32_t src);
+void cps_palette_clear(void);
+/* the colours as RGB555 (the host harness's hash and dumps) */
+const uint16_t *cps_colours(void);
+
+/* cps_fetch.c: copies in the background into SRAM (cps_video.c). A chain
+ * is the copies' sizes in words, ended by 0, and their sources
+ * (cps_fetch_src), copied one after the other from dst on;
+ * cps_fetch_landed(): the words below it are there. */
+void cps_fetch_init(void);
+void cps_fetch_reset(void);
+void cps_fetch_base(const void *base);
+uint32_t cps_fetch_src(const void *p);
+void cps_fetch_kick(uint32_t *dst, const uint32_t *words, const uint32_t *srcs);
+int cps_fetch_busy(void);
+const uint32_t *cps_fetch_landed(void);
 
 /* cps_sound.c */
 void cps_sound_start(void);
@@ -158,16 +176,19 @@ uint32_t cps_sound_pc(void);
  * cps_prof[]: 0 the 68000, 1 the sound board (2 the YM2151 and 3 the OKI6295
  * included), 4 drawing (5 scroll1, 6 scroll2, 7 scroll3, 8 the sprites
  * included; of 0: 11 the 68000's own runs, 12 the slow side of its bus, 9 the
- * palette copies). The board provides cps_cycles() and prints the sums. */
+ * palette copies; of 4: 13 listing the bands' tiles, and of 5-8: 14 the
+ * waits for their graphics' fetch). The board provides cps_cycles() and prints the sums. */
 #if CPS_FRAME_STATS
-#define CPS_NPROF 13
+#define CPS_NPROF 15
 extern uint32_t cps_prof[CPS_NPROF];
 uint32_t cps_cycles(void);
 #define CPS_PROF_START(t) const uint32_t t = cps_cycles()
 #define CPS_PROF_ADD(i, t) (cps_prof[i] += cps_cycles() - (t))
+#define CPS_PROF_SUB(i, t) (cps_prof[i] -= cps_cycles() - (t))
 #else
 #define CPS_PROF_START(t) ((void)0)
 #define CPS_PROF_ADD(i, t) ((void)0)
+#define CPS_PROF_SUB(i, t) ((void)0)
 #endif
 
 #ifdef __cplusplus

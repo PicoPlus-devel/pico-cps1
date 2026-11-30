@@ -92,6 +92,7 @@ set(CPS_CORE_SRC
     cps1/cps_sets.c
     cps1/cps_load.c
     cps1/cps_video.c
+    cps1/cps_fetch.c
     cps1/cps_sound.c
     cps1/cps_input.c
     cps1/romload.c
@@ -151,6 +152,19 @@ set_source_files_properties(${CPS_CORE_SRC} ${CPS_M68K_SRC} PROPERTIES
 # cps1/cps_internal.h; see main.cpp).
 if(CPS_FRAME_STATS)
     target_compile_definitions(${projectname} PRIVATE CPS_FRAME_STATS=1 CPS_M68K_PROFILE=1)
+endif()
+# For timing on the board: -DCPS_FORCE_SET=FFIGHT starts that set (its
+# folder) after the list's wait, whatever was played last; -DCPS_NO_FETCH=ON
+# draws from the graphics in PSRAM directly, as before the fetch (cps_video.c).
+if(CPS_FORCE_SET)
+    target_compile_definitions(${projectname} PRIVATE CPS_FORCE_SET="${CPS_FORCE_SET}")
+endif()
+if(CPS_NO_FETCH)
+    target_compile_definitions(${projectname} PRIVATE CPS_NO_FETCH=1)
+endif()
+# -DCPS_ARENA_SIZE=N: the SRAM kept for the 68000's hot pages (main.cpp)
+if(CPS_ARENA_SIZE)
+    target_compile_definitions(${projectname} PRIVATE CPS_ARENA_SIZE=${CPS_ARENA_SIZE})
 endif()
 
 pico_set_program_name(${projectname} "${projectname}")

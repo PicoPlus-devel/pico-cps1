@@ -31,10 +31,11 @@
  * scroll1, 2, 3, the two star layers), 4 bits a component scaled by a 4-bit
  * brightness; the background is colour 0xbff.
  *
- * How it is drawn: a row at a time, straight into the canvas as RGB555. A
- * layer's row a tile at a time: the tile's words from the graphics RAM
- * (PSRAM), its row of pixels (one word of nibbles, from PSRAM), the tile's
- * 16 colours.
+ * How it is drawn: a band of 16 rows at a time, straight into the canvas as
+ * RGB555: its tiles listed from the maps in the graphics RAM (PSRAM), their
+ * rows of pixels (a word of nibbles each) fetched from the graphics into
+ * SRAM, then drawn layer by layer with the tiles' 16 colours. The colours
+ * are converted as the CPS-B copies the palette.
  *
  * The star layers (MAME's cps1_render_stars; Forgotten Worlds, Strider):
  * over the background, under everything else, each a grid of 16 columns of
@@ -150,9 +151,11 @@ typedef struct
 {
     int16_t x, y;    /* MAME's screen coordinates of the tile's top left */
     uint16_t code;   /* the 16x16 tile */
-    uint16_t colour; /* its first colour: 16 * colour */
-    uint8_t flipx, flipy;
+    uint16_t cf; /* its first colour (16 * colour, bits 0-8), flipped: X bit 14, Y bit 15 */
 } sprite_tile_t;
+
+#define T_FLIPX(t) ((t)->cf & 0x4000)
+#define T_FLIPY(t) ((t)->cf & 0x8000)
 
 #define MAX_TILES 640
 #define BANDS (CPS_H / 16)
@@ -167,6 +170,8 @@ static uint16_t band_start[BANDS + 1];
 /* the host harness's --layers: bit 0 scroll1, 1 scroll2, 2 scroll3, 3 the
  * sprites */
 int cps_video_mask = 0xf;
+
+static void lists_reset(void);
 
 /* ---------------------------------------------------------------------------
  * Set-up
@@ -244,7 +249,7 @@ static void build_map_lut(void)
 }
 
 /* the tile of a code of kind k, or -1 (a code not mapped: transparent) */
-static inline int32_t CPS_HOT(map_code)(int k, uint32_t code)
+static inline __attribute__((always_inline)) int32_t map_code(int k, uint32_t code)
 {
     const uint32_t scaled = code << kind_shift[k];
     if (map_slow)
@@ -291,16 +296,32 @@ void cps_video_reset(void)
     build_map_lut();
     scan_empty();
     build_stars();
+    cps_fetch_init();
+    cps_fetch_base(gfx);
+    cps_fetch_reset();
+    lists_reset();
 }
 
-static void convert_palette(void)
+void CPS_HOT(cps_palette_page)(int page, uint32_t src)
+{
+    const uint32_t wmask = CPS_GFXRAM_BYTES / 2 - 1;
+    uint16_t *d = &colours[page * 0x200];
+    for (uint32_t k = 0; k < 0x200; k++)
+    {
+        const unsigned p = m.gfxram[(src + k) & wmask], b = p >> 12;
+        d[k] = (uint16_t)(level5[b][(p >> 8) & 15] << 10 | level5[b][(p >> 4) & 15] << 5 | level5[b][p & 15]);
+    }
+}
+
+void cps_palette_clear(void)
 {
     for (int i = 0; i < CPS_PAL_ENTRIES; i++)
-    {
-        const unsigned p = m.pal[i], b = p >> 12;
-        colours[i] = (uint16_t)(level5[b][(p >> 8) & 15] << 10 | level5[b][(p >> 4) & 15] << 5 | level5[b][p & 15]);
-    }
-    m.palette_dirty = 0;
+        colours[i] = 0; /* a colour 0 at brightness 0 */
+}
+
+const uint16_t *cps_colours(void)
+{
+    return colours;
 }
 
 /* MAME's cps1_render_sprites, collected: the tiles on the picture, in the
@@ -358,9 +379,7 @@ static void collect_sprites(void)
                 t->x = (int16_t)sx;
                 t->y = (int16_t)sy;
                 t->code = (uint16_t)(c % n16);
-                t->colour = (uint16_t)(16 * col);
-                t->flipx = (uint8_t)fx;
-                t->flipy = (uint8_t)fy;
+                t->cf = (uint16_t)(16 * col | fx << 14 | fy << 15);
             }
         }
     }
@@ -397,8 +416,6 @@ full:
 void cps_render_begin(void)
 {
     CPS_PROF_START(t0);
-    if (m.palette_dirty)
-        convert_palette();
     const cps_cpsb_t *b = m.cpsb;
     const unsigned lc = m.cps_b[b->layer_control / 2];
     const unsigned vc = m.cps_a[CPS_A_VIDEOCONTROL];
@@ -450,8 +467,14 @@ void cps_render_begin(void)
  * sprite pixel was there). Only kept in a band that has sprites.
  * ------------------------------------------------------------------------ */
 
+/* The drawing's innermost helpers are inlined into loops specialised for
+ * each layer's tile size (the loops' bounds and strides then constants):
+ * called, or with the sizes as variables, a word of 8 pixels took about
+ * 110 cycles on the board, most of it overhead. */
+#define CPS_INLINE static inline __attribute__((always_inline))
+
 /* the 8 nibbles of a row of 8 pixels mirrored */
-static inline uint32_t CPS_HOT(rev8)(uint32_t w)
+CPS_INLINE uint32_t rev8(uint32_t w)
 {
     w = ((w & 0x0f0f0f0fu) << 4) | ((w >> 4) & 0x0f0f0f0fu);
     w = ((w & 0x00ff00ffu) << 8) | ((w >> 8) & 0x00ff00ffu);
@@ -459,14 +482,16 @@ static inline uint32_t CPS_HOT(rev8)(uint32_t w)
 }
 
 /* bit 3 of each nibble of a word of 8 pixels: the pixel is not pen 15 */
-static inline uint32_t opaque8(uint32_t w)
+CPS_INLINE uint32_t opaque8(uint32_t w)
 {
     const uint32_t t = ~w;
     return (((t & 0x77777777u) + 0x77777777u) | t) & 0x88888888u;
 }
 
+#define ALL8 0x88888888u
+
 /* the nibbles k0..k1-1 (bit 3 of each) */
-static inline uint32_t range8(int k0, int k1)
+CPS_INLINE uint32_t range8(int k0, int k1)
 {
     if (k0 >= k1 || k0 >= 8)
         return 0;
@@ -474,21 +499,22 @@ static inline uint32_t range8(int k0, int k1)
     return hi & ~((1u << (4 * k0)) - 1) & 0x88888888u;
 }
 
-/* the pixels of a word whose nibbles are in `op`, at d[0..7] */
-static inline void CPS_HOT(put8)(uint16_t *d, uint32_t w, uint32_t op, const uint16_t *pal)
+/* all 8 pixels of a word at d[0..7] */
+CPS_INLINE void put8_all(uint16_t *d, uint32_t w, const uint16_t *pal)
 {
-    if (op == 0x88888888u)
-    {
-        d[0] = pal[w & 15];
-        d[1] = pal[(w >> 4) & 15];
-        d[2] = pal[(w >> 8) & 15];
-        d[3] = pal[(w >> 12) & 15];
-        d[4] = pal[(w >> 16) & 15];
-        d[5] = pal[(w >> 20) & 15];
-        d[6] = pal[(w >> 24) & 15];
-        d[7] = pal[w >> 28];
-        return;
-    }
+    d[0] = pal[w & 15];
+    d[1] = pal[(w >> 4) & 15];
+    d[2] = pal[(w >> 8) & 15];
+    d[3] = pal[(w >> 12) & 15];
+    d[4] = pal[(w >> 16) & 15];
+    d[5] = pal[(w >> 20) & 15];
+    d[6] = pal[(w >> 24) & 15];
+    d[7] = pal[w >> 28];
+}
+
+/* the pixels of a word whose nibbles are in `op` (not all), at d[0..7] */
+CPS_INLINE void put8_some(uint16_t *d, uint32_t w, uint32_t op, const uint16_t *pal)
+{
     if (op & 0x00000008u)
         d[0] = pal[w & 15];
     if (op & 0x00000080u)
@@ -505,6 +531,33 @@ static inline void CPS_HOT(put8)(uint16_t *d, uint32_t w, uint32_t op, const uin
         d[6] = pal[(w >> 24) & 15];
     if (op & 0x80000000u)
         d[7] = pal[w >> 28];
+}
+
+/* bit 3 of each nibble (an opaque8 mask) as bits 0-7, and back */
+CPS_INLINE unsigned nib_bits(uint32_t op)
+{
+    uint32_t t = op >> 3;
+    t = (t | t >> 3) & 0x03030303u;
+    t = (t | t >> 6) & 0x000f000fu;
+    return (t | t >> 12) & 0xffu;
+}
+
+CPS_INLINE uint32_t bits_nib(unsigned b)
+{
+    uint32_t t = b;
+    t = (t | t << 12) & 0x000f000fu;
+    t = (t | t << 6) & 0x03030303u;
+    t = (t | t << 3) & 0x11111111u;
+    return t << 3;
+}
+
+/* the pixels of a word whose nibbles are in `op`, at d[0..7] */
+CPS_INLINE void put8(uint16_t *d, uint32_t w, uint32_t op, const uint16_t *pal)
+{
+    if (op == ALL8)
+        put8_all(d, w, pal);
+    else if (op)
+        put8_some(d, w, op, pal);
 }
 
 /* the band's priority planes, a bit a pixel */
@@ -529,26 +582,486 @@ static inline void CPS_HOT(mark8)(int r, int x, uint32_t w, unsigned hi, int k0,
     }
 }
 
-/* rows y0..y0+n-1 (a band, from its row prow) of tile layer l, scrolled by
- * sx (scroll2's row scroll: a row at a time), its columns wx0..wx1-1 (fb[0]
- * is column wx0); mark: the layer is below the sprites */
-static void CPS_HOT(layer_band)(int l, int y0, int n, uint16_t *fb, int stride, int32_t sx, int mark, int prow,
-                                int wx0, int wx1)
+/* --- The graphics a band needs, fetched -------------------------------------
+ * The graphics are in PSRAM. Read through the XIP cache, each row of a tile
+ * waits for the QSPI bus, and the rows a picture reads (about 100 KB in a
+ * busy scene) push everything else out of the cache. So a band is drawn in
+ * two passes: first its layers' and sprites' tiles are listed (`jobs`, in
+ * the order they are drawn), each with the rows of its graphics the band
+ * needs, which the DMA copies into `stage` (SRAM) in the background
+ * (cps_fetch.c); then they are drawn from there, each tile as soon as its
+ * rows have landed. A band whose tiles do not fit the lists is drawn in
+ * parts. What is drawn is the same as read from PSRAM: only where the words
+ * come from differs. On the board this takes about 15% off the drawing in a
+ * busy scene; most of the drawing is the CPU's own work (the loops below).
+ * CPS_NO_FETCH=1 draws from PSRAM as before (to time the fetch against).
+ *
+ * A layer's job: the tile's left edge, its colours, its rows in the band
+ * and its tile row at the first, flips, its group (the priority mask), the
+ * half of a 16-pixel unit (scroll1); its rows of graphics fetched: from the
+ * lowest in memory (the flipped tile's rows are in reverse). A sprite's job:
+ * its tile (tiles[]) and its rows in the band. */
+#ifndef CPS_NO_FETCH
+#define CPS_NO_FETCH 0
+#endif
+#if CPS_NO_FETCH
+#define CPS_STAGE_WORDS 64 /* not used */
+#define CHAIN_PAIRS 16
+#endif
+#ifndef CPS_STAGE_WORDS
+#define CPS_STAGE_WORDS 1024 /* 4 KB */
+#endif
+#ifndef CPS_STAGE_JOBS
+#define CPS_STAGE_JOBS 128
+#endif
+/* the chain: an entry a job, and an end entry a start of the DMA (at most
+ * one a step and two more before the band's lists are drawn) */
+#ifndef CHAIN_PAIRS
+#define CHAIN_PAIRS (CPS_STAGE_JOBS + 8)
+#endif
+
+enum
+{
+    J_FX = 1,
+    J_FY = 2,
+    J_HALF = 4,
+    J_GROUP = 3 /* the shift of the group's 2 bits */
+};
+
+typedef struct
+{
+    const uint32_t *src; /* the rows fetched (in stage), or NULL: no graphics (transparent) */
+    int16_t a;           /* a layer's tile: its left edge; a sprite: its index in tiles[] */
+    uint16_t pal;        /* a layer's tile: its first colour in colours[] */
+    uint8_t r, rows;     /* its rows in the band */
+    uint8_t ty;          /* a layer's tile: its row at band row r */
+    uint8_t fl;          /* a layer's tile: J_* */
+} job_t;
+
+/* what is drawn in turn: a layer (1-3) or the sprites (0), and its jobs from
+ * `first` */
+typedef struct
+{
+    uint8_t l, mark;
+    uint16_t first;
+} step_t;
+
+static job_t CPS_RAM_DATA jobs[CPS_STAGE_JOBS];
+static uint32_t CPS_RAM_DATA stage[CPS_STAGE_WORDS];
+static uint32_t CPS_RAM_DATA chain_words[CHAIN_PAIRS], chain_srcs[CHAIN_PAIRS];
+static step_t steps[5];
+static int nsteps, njobs;
+static unsigned nstage;       /* the words of stage taken */
+static unsigned nchain;       /* the entries of the chain written */
+static unsigned chain_k;      /* the first entry not handed to the DMA yet */
+static unsigned stage_k;      /* where its words go */
+
+/* the band being drawn: into fb (its row 0, column wx0), from picture row y0 */
+static uint16_t *band_fb;
+static int band_stride, band_y0, band_wx0, band_wx1;
+
+/* the rows of graphics a layer's tile takes: its rows' stride */
+static inline unsigned row_words_of(int l)
+{
+    return l == 3 ? 4 : 2;
+}
+
+/* the jobs not handed to the DMA yet, if it is done with the last chain */
+static void CPS_HOT(pump)(void)
+{
+    if (chain_k == nchain || cps_fetch_busy())
+        return;
+    chain_words[nchain] = chain_srcs[nchain] = 0;
+    cps_fetch_kick(stage + stage_k, &chain_words[chain_k], &chain_srcs[chain_k]);
+    nchain++;
+    chain_k = nchain;
+    stage_k = nstage;
+}
+
+/* until the words below end have landed */
+static void CPS_HOT(fetch_wait)(const uint32_t *end)
+{
+#if CPS_NO_FETCH
+    (void)end;
+    return;
+#endif
+    CPS_PROF_START(t0);
+    if (end > stage + stage_k)
+    {
+        /* not handed to the DMA yet: after the chain it is busy with */
+        while (cps_fetch_busy())
+            ;
+        pump();
+    }
+    while (cps_fetch_landed() < end)
+        ;
+    CPS_PROF_ADD(14, t0);
+}
+
+/* mark8 for all 8 pixels of a word within the picture's columns: the bits
+ * of the pixels with a covering pen, set in `cover` where not touched */
+CPS_INLINE void mark8_all(int r, int xx, uint32_t w, unsigned hi)
+{
+    unsigned b = 0;
+    for (int k = 0; k < 8; k++)
+        b |= ((hi >> ((w >> (4 * k)) & 15)) & 1u) << k;
+    if (!b)
+        return;
+    const int i = xx >> 5, sft = xx & 31;
+    uint32_t *const cv = cover[r];
+    const uint32_t *const tc = touched[r];
+    const uint64_t t64 = tc[i] | (i + 1 < PW ? (uint64_t)tc[i + 1] << 32 : 0);
+    const uint64_t m64 = ((uint64_t)b << sft) & ~t64;
+    cv[i] |= (uint32_t)m64;
+    if (i + 1 < PW)
+        cv[i + 1] |= (uint32_t)(m64 >> 32);
+}
+
+/* a job of tile layer l at the band's edge or marking the covering pens
+ * (hi): the pixels one at a time where needed */
+static void __attribute__((noinline)) CPS_HOT(draw_layer_job_any)(int l, const job_t *J, unsigned hi)
+{
+    const unsigned sh = l == 1 ? 3 : l == 2 ? 4 : 5; /* the tile's size: 8, 16, 32 */
+    const unsigned ts = 1u << sh, nw = ts / 8, row_words = row_words_of(l);
+    const int wx0 = band_wx0, wx1 = band_wx1, stride = band_stride;
+    uint16_t *const fb = band_fb - wx0; /* fb[x]: picture column x */
+    const uint32_t *src = J->src;
+    const int rows = J->rows, fx = J->fl & J_FX, fy = J->fl & J_FY;
+    const uint16_t *pal = &colours[J->pal];
+    const int x = J->a;
+    const int step = fy ? -(int)row_words : (int)row_words;
+    const uint32_t *rw = src ? src + (fy ? (rows - 1) * (int)row_words : 0) + ((J->fl & J_HALF) ? 1 : 0) : NULL;
+    for (int rr = 0; rr < rows; rr++)
+    {
+        uint16_t *d = fb + (J->r + rr) * stride;
+        for (unsigned k = 0; k < nw; k++)
+        {
+            const int xx = x + 8 * (int)k;
+            if (xx >= wx1 || xx <= wx0 - 8)
+                continue;
+            const uint32_t w = rw ? (fx ? rev8(rw[nw - 1 - k]) : rw[k]) : 0xffffffffu;
+            uint32_t op = opaque8(w);
+            int k0 = 0, k1 = 8;
+            if (xx < wx0 || xx > wx1 - 8)
+            {
+                k0 = xx < wx0 ? wx0 - xx : 0;
+                k1 = xx > wx1 - 8 ? wx1 - xx : 8;
+                op &= range8(k0, k1);
+            }
+            put8(d + xx, w, op, pal);
+            if (hi)
+            {
+                if (k0 == 0 && k1 == 8)
+                    mark8_all(J->r + rr, xx, w, hi);
+                else
+                    mark8(J->r + rr, xx, w, hi, k0, k1);
+            }
+        }
+        if (rw)
+            rw += step;
+    }
+}
+
+/* the jobs j0..j1-1 of tile layer l (a constant where it is inlined) */
+CPS_INLINE void draw_layer_jobs_l(const int l, int mark, int j0, int j1)
+{
+    const unsigned sh = l == 1 ? 3 : l == 2 ? 4 : 5; /* the tile's size: 8, 16, 32 */
+    const unsigned ts = 1u << sh, nw = ts / 8, row_words = row_words_of(l);
+    const int wx0 = band_wx0, wx1 = band_wx1, stride = band_stride;
+    uint16_t *const fb = band_fb - wx0; /* fb[x]: picture column x */
+    for (int j = j0; j < j1; j++)
+    {
+        const job_t *J = &jobs[j];
+        if (chain_k != nchain)
+            pump();
+        const uint32_t *src = J->src;
+        const int rows = J->rows, fy = J->fl & J_FY;
+        if (src)
+            fetch_wait(src + (unsigned)rows * row_words);
+        const unsigned hi = mark ? high_pens[(J->fl >> J_GROUP) & 3] : 0;
+        const int x = J->a;
+        if (!src || hi)
+        {
+            draw_layer_job_any(l, J, hi);
+            continue;
+        }
+        if (x < wx0 || x + (int)ts > wx1)
+        {
+            /* across the band's edge (the turned views' narrow cells cut
+             * many tiles): the words wholly inside drawn as they are, those
+             * across the edge clipped */
+            const uint16_t *pal = &colours[J->pal];
+            const int fx = J->fl & J_FX;
+            const int step = fy ? -(int)row_words : (int)row_words;
+            const uint32_t *rw = src + (fy ? (rows - 1) * (int)row_words : 0) + ((J->fl & J_HALF) ? 1 : 0);
+            uint16_t *d = fb + J->r * stride;
+            for (int rr = 0; rr < rows; rr++, rw += step, d += stride)
+                for (unsigned k = 0; k < nw; k++)
+                {
+                    const int xx = x + 8 * (int)k;
+                    if (xx >= wx1 || xx <= wx0 - 8)
+                        continue;
+                    const uint32_t w = fx ? rev8(rw[nw - 1 - k]) : rw[k];
+                    uint32_t op = opaque8(w);
+                    if (xx < wx0 || xx > wx1 - 8)
+                        op &= range8(xx < wx0 ? wx0 - xx : 0, xx > wx1 - 8 ? wx1 - xx : 8);
+                    put8(d + xx, w, op, pal);
+                }
+            continue;
+        }
+        /* wholly inside the band's columns, nothing to mark; the rows
+         * fetched are from the lowest in memory: a flipped tile's first row
+         * is the last of them */
+        const uint16_t *pal = &colours[J->pal];
+        const int step = fy ? -(int)row_words : (int)row_words;
+        const uint32_t *rw = src + (fy ? (rows - 1) * (int)row_words : 0) + ((J->fl & J_HALF) ? 1 : 0);
+        uint16_t *d = fb + J->r * stride + x;
+        if (J->fl & J_FX)
+            for (int rr = 0; rr < rows; rr++, rw += step, d += stride)
+                for (unsigned k = 0; k < nw; k++)
+                {
+                    const uint32_t w = rev8(rw[nw - 1 - k]);
+                    put8(d + 8 * k, w, opaque8(w), pal);
+                }
+        else
+            for (int rr = 0; rr < rows; rr++, rw += step, d += stride)
+                for (unsigned k = 0; k < nw; k++)
+                {
+                    const uint32_t w = rw[k];
+                    put8(d + 8 * k, w, opaque8(w), pal);
+                }
+    }
+}
+
+static void CPS_HOT(draw_layer1_jobs)(int mark, int j0, int j1)
+{
+    draw_layer_jobs_l(1, mark, j0, j1);
+}
+
+static void CPS_HOT(draw_layer2_jobs)(int mark, int j0, int j1)
+{
+    draw_layer_jobs_l(2, mark, j0, j1);
+}
+
+static void CPS_HOT(draw_layer3_jobs)(int mark, int j0, int j1)
+{
+    draw_layer_jobs_l(3, mark, j0, j1);
+}
+
+static void CPS_HOT(draw_sprite_jobs)(int j0, int j1)
+{
+    const int Y0 = band_y0 + CPS_PIC_TOP;
+    const int wx0 = band_wx0, wx1 = band_wx1, stride = band_stride;
+    uint16_t *const fb = band_fb - wx0;
+    for (int j = j0; j < j1; j++)
+    {
+        const job_t *J = &jobs[j];
+        if (chain_k != nchain)
+            pump();
+        const sprite_tile_t *t = &tiles[J->a];
+        const int rows = J->rows;
+        const uint32_t *src = J->src;
+        fetch_wait(src + 2u * (unsigned)rows);
+        const int x0 = t->x - CPS_PIC_LEFT;
+        const uint16_t *pal = &colours[t->cf & 0x1ff];
+        const int whole = x0 >= wx0 && x0 <= wx1 - 16;
+        if (whole && !band_marks)
+        {
+            /* wholly inside the band's columns, no priority: the rows
+             * fetched are from the lowest in memory, a flipped tile's first
+             * the last of them */
+            const uint32_t *row = src + (T_FLIPY(t) ? 2 * (rows - 1) : 0);
+            const int step = T_FLIPY(t) ? -2 : 2;
+            uint16_t *d = fb + J->r * stride + x0;
+            if (T_FLIPX(t))
+                for (int rr = 0; rr < rows; rr++, row += step, d += stride)
+                {
+                    const uint32_t lo = rev8(row[1]), hi = rev8(row[0]);
+                    put8(d, lo, opaque8(lo), pal);
+                    put8(d + 8, hi, opaque8(hi), pal);
+                }
+            else
+                for (int rr = 0; rr < rows; rr++, row += step, d += stride)
+                {
+                    const uint32_t lo = row[0], hi = row[1];
+                    put8(d, lo, opaque8(lo), pal);
+                    put8(d + 8, hi, opaque8(hi), pal);
+                }
+            continue;
+        }
+        const int ty_a = Y0 + J->r - t->y; /* the tile's row at the job's first */
+        const int m_lo = T_FLIPY(t) ? 15 - (ty_a + rows - 1) : ty_a;
+        for (int rr = 0; rr < rows; rr++)
+        {
+            const int r = J->r + rr, ty0 = ty_a + rr;
+            const uint32_t *row = src + ((T_FLIPY(t) ? 15 - ty0 : ty0) - m_lo) * 2;
+            uint32_t lo = row[0], hi = row[1];
+            if (T_FLIPX(t))
+            {
+                const uint32_t l2 = rev8(hi);
+                hi = rev8(lo);
+                lo = l2;
+            }
+            uint32_t op_lo = opaque8(lo), op_hi = opaque8(hi);
+            if (!(op_lo | op_hi))
+                continue;
+            uint16_t *d = fb + r * stride;
+            if (!whole)
+            {
+                /* the window's edges */
+                const int a0 = x0 < wx0 ? wx0 - x0 : 0, a1 = x0 > wx1 - 16 ? wx1 - x0 : 16;
+                op_lo &= range8(a0 < 8 ? a0 : 8, a1 < 8 ? a1 : 8);
+                op_hi &= range8(a0 > 8 ? a0 - 8 : 0, a1 > 8 ? a1 - 8 : 0);
+            }
+            if (!band_marks)
+            {
+                put8(d + x0, lo, op_lo, pal);
+                put8(d + x0 + 8, hi, op_hi, pal);
+                continue;
+            }
+            /* MAME's priority: drawn where not covered; every pixel of the
+             * sprite marks the place as touched (31). Within the band's
+             * columns, 16 pixels at a time as bits. */
+            if (whole)
+            {
+                const unsigned o = nib_bits(op_lo) | nib_bits(op_hi) << 8;
+                const int i = x0 >> 5, sft = x0 & 31;
+                uint32_t *const cv = cover[r], *const tc = touched[r];
+                const uint64_t c64 = cv[i] | (i + 1 < PW ? (uint64_t)cv[i + 1] << 32 : 0);
+                const unsigned drawn = o & ~(unsigned)(c64 >> sft);
+                put8(d + x0, lo, op_lo & bits_nib(drawn & 0xff), pal);
+                put8(d + x0 + 8, hi, op_hi & bits_nib(drawn >> 8), pal);
+                const uint64_t m64 = (uint64_t)o << sft;
+                cv[i] &= ~(uint32_t)m64;
+                tc[i] |= (uint32_t)m64;
+                if (i + 1 < PW)
+                {
+                    cv[i + 1] &= ~(uint32_t)(m64 >> 32);
+                    tc[i + 1] |= (uint32_t)(m64 >> 32);
+                }
+                continue;
+            }
+            for (int p = 0; p < 16; p++)
+            {
+                const uint32_t w = p < 8 ? lo : hi, op = p < 8 ? op_lo : op_hi;
+                const int q = p & 7;
+                if (!((op >> (4 * q + 3)) & 1))
+                    continue;
+                const int xx = x0 + p;
+                const uint32_t bit = 1u << (xx & 31);
+                if (!(cover[r][xx >> 5] & bit))
+                    d[xx] = pal[(w >> (4 * q)) & 15];
+                cover[r][xx >> 5] &= ~bit;
+                touched[r][xx >> 5] |= bit;
+            }
+        }
+    }
+}
+
+/* the jobs listed, drawn in turn; then the lists are empty again, but for
+ * the step being listed (if any), which goes on */
+static void CPS_HOT(draw_jobs)(void)
+{
+    for (int s = 0; s < nsteps; s++)
+    {
+        const int j0 = steps[s].first, j1 = s + 1 < nsteps ? steps[s + 1].first : njobs;
+        if (j0 == j1)
+            continue;
+        CPS_PROF_START(t1);
+        if (steps[s].l == 0)
+            draw_sprite_jobs(j0, j1);
+        else if (steps[s].l == 1)
+            draw_layer1_jobs(steps[s].mark, j0, j1);
+        else if (steps[s].l == 2)
+            draw_layer2_jobs(steps[s].mark, j0, j1);
+        else
+            draw_layer3_jobs(steps[s].mark, j0, j1);
+        CPS_PROF_ADD(steps[s].l == 0 ? 8 : 4 + steps[s].l, t1);
+    }
+    /* the DMA is done: every job's rows have landed (the last entry's end is
+     * the last job's) */
+    while (cps_fetch_busy())
+        ;
+    if (nsteps)
+    {
+        steps[0] = steps[nsteps - 1];
+        steps[0].first = 0;
+        nsteps = 1;
+    }
+    lists_reset();
+}
+
+static void CPS_HOT(lists_reset)(void)
+{
+    njobs = 0;
+    nstage = stage_k = 0;
+    nchain = chain_k = 0;
+#if !(defined(PICO_ON_DEVICE) && PICO_ON_DEVICE)
+    /* on the host: what is drawn before it is copied shows */
+    memset(stage, 0x5a, sizeof(stage));
+#endif
+}
+
+/* a job, its graphics (words from `from`, NULL for none) to be fetched */
+static job_t *CPS_HOT(new_job)(const uint32_t *from, unsigned words)
+{
+    if (njobs == CPS_STAGE_JOBS || (!CPS_NO_FETCH && (nstage + words > CPS_STAGE_WORDS || nchain + 8 > CHAIN_PAIRS)))
+    {
+        /* full: what is listed is drawn first */
+        CPS_PROF_START(t0);
+        draw_jobs();
+        CPS_PROF_SUB(13, t0); /* not listing */
+    }
+    job_t *J = &jobs[njobs++];
+    J->src = NULL;
+#if CPS_NO_FETCH
+    /* drawn from PSRAM, through the cache (to time the fetch against) */
+    J->src = from;
+    (void)words;
+    return J;
+#endif
+    if (from)
+    {
+        J->src = stage + nstage;
+        chain_words[nchain] = words;
+        chain_srcs[nchain] = cps_fetch_src(from);
+        nchain++;
+        nstage += words;
+    }
+    return J;
+}
+
+
+static void begin_step(int l, int mark)
+{
+    steps[nsteps].l = (uint8_t)l;
+    steps[nsteps].mark = (uint8_t)mark;
+    steps[nsteps].first = (uint16_t)njobs;
+    nsteps++;
+}
+
+/* the jobs of tile layer l on band rows prow..prow+n-1 (picture rows
+ * y0..y0+n-1), scrolled by sx (scroll2's row scroll: a row at a time), its
+ * columns wx0..wx1-1; mark: the layer is below the sprites */
+CPS_INLINE void list_layer_l(const int l, int y0, int n, int32_t sx, int mark, int prow, int wx0, int wx1)
 {
     const layer_t *L = &layers[l];
     const unsigned sh = l == 1 ? 3 : l == 2 ? 4 : 5; /* the tile's size: 8, 16, 32 */
-    const unsigned ts = 1u << sh, wmask = (64u << sh) - 1, nw = ts / 8;
+    const unsigned ts = 1u << sh, wmask = (64u << sh) - 1;
     const int kind = l == 1 ? K_SCROLL1 : l == 2 ? K_SCROLL2 : K_SCROLL3;
     const uint32_t ntiles = l == 1 ? n8 : l == 2 ? n16 : n32;
     const unsigned tile_words = l == 1 ? 16 : l == 2 ? 32 : 128; /* the words of a tile */
-    const unsigned row_words = l == 3 ? 4 : 2;                   /* the words of its rows' stride */
+    const unsigned row_words = row_words_of(l);                  /* the words of its rows' stride */
     const unsigned colshift = l == 1 ? 5 : l == 2 ? 4 : 3;
-    const uint16_t *palpage = &colours[0x200u * (unsigned)l];
     const uint32_t *vram = (const uint32_t *)L->vram; /* the code in the low half, the attributes high */
     const unsigned px0 = (unsigned)(CPS_PIC_LEFT + sx + wx0) & wmask;
     const unsigned c0 = px0 >> sh, tx0 = px0 & (ts - 1);
     const int ncols = (int)((tx0 + (unsigned)(wx1 - wx0) + ts - 1) >> sh);
 
+    /* the last map entry found wholly transparent (per column parity, for
+     * scroll1's halves): a layer's empty tiles are mostly one code */
+    uint32_t blank[2] = {0, 0};
+    uint8_t blank_ok[2] = {0, 0};
     int r = 0;
     while (r < n)
     {
@@ -568,19 +1081,27 @@ static void CPS_HOT(layer_band)(int l, int y0, int n, uint16_t *fb, int stride, 
         for (int k = 0; k < ncols; k++)
         {
             const unsigned col = (c0 + (unsigned)k) & 63;
-            const int x = wx0 + k * (int)ts - (int)tx0; /* the tile's left edge on the picture */
             const uint32_t e = vram[rowbase + (col << colshift)];
+            const unsigned par = l == 1 ? (col & 1) : 0;
+            if (blank_ok[par] && e == blank[par])
+                continue;
             uint32_t code = e & 0xffff;
             const unsigned attr = e >> 16;
             if (l == 3)
                 code &= 0x3fff;
             const int32_t t = map_code(kind, code);
-            const unsigned hi = mark ? high_pens[(attr >> 7) & 3] : 0;
+            const unsigned group = (attr >> 7) & 3;
+            const unsigned hi = mark ? high_pens[group] : 0;
             if (t < 0 && !(hi & 0x8000))
-                continue; /* not mapped: transparent, nothing covering */
-            const int fx = (attr >> 5) & 1, fy = (attr >> 6) & 1;
-            const uint16_t *pal = &palpage[16 * (attr & 0x1f)];
-            const uint32_t *src = NULL;
+            {
+                blank[par] = e; /* not mapped: transparent, nothing covering */
+                blank_ok[par] = 1;
+                continue;
+            }
+            const unsigned fy = (attr >> 6) & 1;
+            const uint32_t *from = NULL;
+            /* the rows fetched: from the lowest in memory */
+            const unsigned m_lo = fy ? ts - ty0 - (unsigned)rows : ty0;
             if (t >= 0)
             {
                 uint32_t tt = (uint32_t)t;
@@ -588,102 +1109,61 @@ static void CPS_HOT(layer_band)(int l, int y0, int n, uint16_t *fb, int stride, 
                     tt %= ntiles;
                 if (!(hi & 0x8000) &&
                     (l == 1 ? empty8(tt, col & 1) : l == 2 ? empty16(tt) : empty32(tt)))
-                    continue; /* wholly transparent, nothing covering */
-                src = &gfx[tt * tile_words + (l == 1 ? (col & 1) : 0)];
-            }
-            for (int rr = 0; rr < rows; rr++)
-            {
-                const unsigned ty = ty0 + (unsigned)rr;
-                const uint32_t *rw = src ? src + (fy ? ts - 1 - ty : ty) * row_words : NULL;
-                uint16_t *d = fb + (r + rr) * stride - wx0;
-                for (unsigned j = 0; j < nw; j++)
                 {
-                    const int xx = x + 8 * (int)j;
-                    if (xx >= wx1 || xx <= wx0 - 8)
-                        continue;
-                    const uint32_t w = rw ? (fx ? rev8(rw[nw - 1 - j]) : rw[j]) : 0xffffffffu;
-                    uint32_t op = opaque8(w);
-                    int k0 = 0, k1 = 8;
-                    if (xx < wx0 || xx > wx1 - 8)
-                    {
-                        k0 = xx < wx0 ? wx0 - xx : 0;
-                        k1 = xx > wx1 - 8 ? wx1 - xx : 8;
-                        op &= range8(k0, k1);
-                    }
-                    if (op)
-                        put8(d + xx, w, op, pal);
-                    if (hi)
-                        mark8(prow + r + rr, xx, w, hi, k0, k1);
+                    blank[par] = e; /* wholly transparent, nothing covering */
+                    blank_ok[par] = 1;
+                    continue;
                 }
+                from = &gfx[tt * tile_words + m_lo * row_words];
             }
+            job_t *J = new_job(from, (unsigned)rows * row_words);
+            J->a = (int16_t)(wx0 + k * (int)ts - (int)tx0); /* the tile's left edge on the picture */
+            J->pal = (uint16_t)(0x200u * (unsigned)l + 16 * (attr & 0x1f));
+            J->r = (uint8_t)(prow + r);
+            J->rows = (uint8_t)rows;
+            J->ty = (uint8_t)ty0;
+            J->fl = (uint8_t)(((attr >> 5) & 1) * J_FX | fy * J_FY | (l == 1 && (col & 1)) * J_HALF |
+                              group << J_GROUP);
         }
         r += rows;
     }
 }
 
-/* The sprites over rows y0..y0+n-1 of band `band`, columns wx0..wx1-1 (fb[0]
- * is column wx0). */
-static void CPS_HOT(sprites_band)(int band, int y0, int n, uint16_t *fb, int stride, int wx0, int wx1)
+static void CPS_HOT(list_layer)(int l, int y0, int n, int32_t sx, int mark, int prow, int wx0, int wx1)
+{
+    if (l == 1)
+        list_layer_l(1, y0, n, sx, mark, prow, wx0, wx1);
+    else if (l == 2)
+        list_layer_l(2, y0, n, sx, mark, prow, wx0, wx1);
+    else
+        list_layer_l(3, y0, n, sx, mark, prow, wx0, wx1);
+}
+
+/* the jobs of the sprites over band `band` (picture rows y0..y0+n-1),
+ * columns wx0..wx1-1 */
+static void CPS_HOT(list_sprites)(int band, int y0, int n, int wx0, int wx1)
 {
     const int Y0 = y0 + CPS_PIC_TOP;
-    fb -= wx0;
     for (int k = band_start[band]; k < band_start[band + 1]; k++)
     {
         const sprite_tile_t *t = &tiles[band_tiles[k]];
         const int x0 = t->x - CPS_PIC_LEFT;
         if (x0 >= wx1 || x0 <= wx0 - 16)
             continue;
-        const uint16_t *pal = &colours[t->colour];
-        const uint32_t *src = &gfx[(uint32_t)t->code * 32];
-        const int whole = x0 >= wx0 && x0 <= wx1 - 16;
-        for (int r = 0; r < n; r++)
-        {
-            const unsigned ty0 = (unsigned)(Y0 + r - t->y) & 0x1ff;
-            if (ty0 >= 16)
-                continue;
-            const uint32_t *row = src + (t->flipy ? 15 - ty0 : ty0) * 2;
-            uint32_t lo = row[0], hi = row[1];
-            if (t->flipx)
-            {
-                const uint32_t l2 = rev8(hi);
-                hi = rev8(lo);
-                lo = l2;
-            }
-            uint32_t op_lo = opaque8(lo), op_hi = opaque8(hi);
-            if (!(op_lo | op_hi))
-                continue;
-            uint16_t *d = fb + r * stride;
-            if (!whole)
-            {
-                /* the window's edges */
-                const int a0 = x0 < wx0 ? wx0 - x0 : 0, a1 = x0 > wx1 - 16 ? wx1 - x0 : 16;
-                op_lo &= range8(a0 < 8 ? a0 : 8, a1 < 8 ? a1 : 8);
-                op_hi &= range8(a0 > 8 ? a0 - 8 : 0, a1 > 8 ? a1 - 8 : 0);
-            }
-            if (!band_marks)
-            {
-                if (op_lo)
-                    put8(d + x0, lo, op_lo, pal);
-                if (op_hi)
-                    put8(d + x0 + 8, hi, op_hi, pal);
-                continue;
-            }
-            /* MAME's priority: drawn where not covered; every pixel of the
-             * sprite marks the place as touched (31) */
-            for (int p = 0; p < 16; p++)
-            {
-                const uint32_t w = p < 8 ? lo : hi, op = p < 8 ? op_lo : op_hi;
-                const int q = p & 7;
-                if (!((op >> (4 * q + 3)) & 1))
-                    continue;
-                const int xx = x0 + p;
-                const uint32_t bit = 1u << (xx & 31);
-                if (!(cover[r][xx >> 5] & bit))
-                    d[xx] = pal[(w >> (4 * q)) & 15];
-                cover[r][xx >> 5] &= ~bit;
-                touched[r][xx >> 5] |= bit;
-            }
-        }
+        /* its rows in the band: those where the tile's row is 0-15 */
+        int ra = t->y - Y0, rb = ra + 16;
+        if (ra < 0)
+            ra = 0;
+        if (rb > n)
+            rb = n;
+        if (ra >= rb)
+            continue;
+        const int ty_a = Y0 + ra - t->y;
+        const int m_lo = T_FLIPY(t) ? 15 - (ty_a + (rb - ra) - 1) : ty_a;
+        job_t *J = new_job(&gfx[(uint32_t)t->code * 32 + (unsigned)m_lo * 2], 2u * (unsigned)(rb - ra));
+        J->a = (int16_t)band_tiles[k];
+        J->r = (uint8_t)ra;
+        J->rows = (uint8_t)(rb - ra);
     }
 }
 
@@ -741,6 +1221,15 @@ static void CPS_HOT(render_band)(uint16_t *fb, int stride, int y0, int n, int wx
         for (int r = 0; r < n; r++)
             for (int w = wx0 >> 5; w <= (wx1 - 1) >> 5; w++)
                 cover[r][w] = touched[r][w] = 0;
+    /* the layers' and sprites' tiles listed, their graphics fetched while
+     * the next are listed, then drawn */
+    band_fb = fb;
+    band_stride = stride;
+    band_y0 = y0;
+    band_wx0 = wx0;
+    band_wx1 = wx1;
+    nsteps = 0;
+    CPS_PROF_START(t1);
     for (int i = 0; i < 4; i++)
     {
         const int l = order[i];
@@ -748,29 +1237,31 @@ static void CPS_HOT(render_band)(uint16_t *fb, int stride, int y0, int n, int wx
         {
             if (has_sprites)
             {
-                CPS_PROF_START(t1);
-                sprites_band(band, y0, n, fb, stride, wx0, wx1);
-                CPS_PROF_ADD(8, t1);
+                begin_step(0, 0);
+                list_sprites(band, y0, n, wx0, wx1);
+                pump();
             }
             continue;
         }
         if (!layers[l].enable || !(cps_video_mask & (1 << (l - 1))))
             continue;
         const int mark = band_marks && i < 3 && order[i + 1] == 0;
-        CPS_PROF_START(t2);
+        begin_step(l, mark);
         if (l == 2 && rowscroll)
         {
             /* each line its own X */
             for (int r = 0; r < n; r++)
             {
                 const int32_t sx = layers[2].scrollx + other[(y0 + r + CPS_PIC_TOP + other_offs) & 0x3ff];
-                layer_band(2, y0 + r, 1, fb + r * stride, stride, sx, mark, r, wx0, wx1);
+                list_layer(2, y0 + r, 1, sx, mark, r, wx0, wx1);
             }
         }
         else
-            layer_band(l, y0, n, fb, stride, layers[l].scrollx, mark, 0, wx0, wx1);
-        CPS_PROF_ADD(4 + l, t2);
+            list_layer(l, y0, n, layers[l].scrollx, mark, 0, wx0, wx1);
+        pump();
     }
+    CPS_PROF_ADD(13, t1);
+    draw_jobs();
 }
 
 void CPS_HOT(cps_render_rows)(uint16_t *fb, int stride, int y0, int y1)
@@ -858,3 +1349,47 @@ void CPS_HOT(cps_render_view)(int view, uint16_t *fb, int stride, int v0, int v1
     }
     CPS_PROF_ADD(4, t0);
 }
+
+#if CPS_FRAME_STATS
+/* the fetch's speed (main.cpp prints it): cycles for 4 KB of tiles spread
+ * over the graphics, by the DMA in pieces of 128 bytes, in one piece, in
+ * pieces of 64 bytes, and read by the CPU through the cache */
+void cps_fetch_bench(uint32_t *cycles)
+{
+    if (!gfx || n16 < 64)
+        return;
+    uint32_t *const dst = (uint32_t *)cell; /* 2 KB, used only while a turned view is drawn */
+    uint32_t bw[33], bs[33];
+    cycles[4] = 0;
+    for (int test = 0; test < 3; test++)
+    {
+        const unsigned words = test == 0 ? 32 : test == 1 ? 512 : 16, n = 512 / words;
+        for (unsigned i = 0; i < n; i++)
+        {
+            bw[i] = words;
+            bs[i] = cps_fetch_src(&gfx[((i * 7919u + 101u * test) % n16) * 32]);
+        }
+        bw[n] = bs[n] = 0;
+        const uint32_t t0 = cps_cycles();
+        cps_fetch_kick(dst, bw, bs);
+        while (cps_fetch_busy())
+            ;
+        cycles[test] = cps_cycles() - t0;
+        /* the words copied, against the CPU's reads */
+        for (unsigned i = 0; i < n; i++)
+            for (unsigned w = 0; w < words; w++)
+                if (dst[i * words + w] != gfx[((i * 7919u + 101u * test) % n16) * 32 + w])
+                    cycles[4]++;
+    }
+    uint32_t sum = 0;
+    const uint32_t t0 = cps_cycles();
+    for (unsigned i = 0; i < 16; i++)
+    {
+        const volatile uint32_t *p = &gfx[((i * 104729u + 13u) % n16) * 32];
+        for (int w = 0; w < 32; w++)
+            sum += p[w];
+    }
+    cycles[3] = cps_cycles() - t0;
+    dst[0] = sum;
+}
+#endif

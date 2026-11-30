@@ -37,6 +37,7 @@ C_SRC=(
   cps1/cps_sets.c
   cps1/cps_load.c
   cps1/cps_video.c
+  cps1/cps_fetch.c
   cps1/cps_sound.c
   cps1/cps_input.c
   cps1/romload.c

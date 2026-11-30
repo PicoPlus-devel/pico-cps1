@@ -20,7 +20,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 - The full 384-pixel-wide picture of the arcade board, stretched to the width of the screen.
 - The vertical games (*1941*, *Mercs*, *Varth*) are shown upright. *Tate mode* in the settings menu shows them for a monitor turned on its side.
 - Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire.
-- When a stage is set up, and in the busiest scenes, every other picture can be drawn, so the game and its sound keep their full speed.
+- When a stage is set up, and in the busiest parts of the vertical games, every other picture can be drawn, so the game and its sound keep their full speed.
 - The DIP switches of each game can be changed in the settings menu. Saving a change restarts the game.
 - The games also run from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), including its attract mode.
 

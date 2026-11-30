@@ -872,7 +872,7 @@ int main(int argc, char **argv)
         {
             uint32_t c = (uint32_t)mz_crc32(MZ_CRC32_INIT, (const uint8_t *)m.ram, sizeof(m.ram));
             c = (uint32_t)mz_crc32(c, (const uint8_t *)m.gfxram, 0x30000);
-            c = (uint32_t)mz_crc32(c, (const uint8_t *)m.pal, sizeof(m.pal));
+            c = (uint32_t)mz_crc32(c, (const uint8_t *)cps_colours(), CPS_PAL_ENTRIES * 2);
             c = (uint32_t)mz_crc32(c, (const uint8_t *)m.cps_a, sizeof(m.cps_a));
             c = (uint32_t)mz_crc32(c, (const uint8_t *)m.cps_b, sizeof(m.cps_b));
             fprintf(hash, "%d %08x %06x\n", f, c, cps_stats()->main_pc);
@@ -904,7 +904,7 @@ int main(int argc, char **argv)
                 size_t n;
             } dumps[] = {{"ram", m.ram, sizeof(m.ram)},          {"gfxram", m.gfxram, 0x30000},
                          {"sprbuf", m.sprbuf, sizeof(m.sprbuf)}, {"cpsa", m.cps_a, sizeof(m.cps_a)},
-                         {"cpsb", m.cps_b, sizeof(m.cps_b)},     {"pal", m.pal, sizeof(m.pal)}};
+                         {"cpsb", m.cps_b, sizeof(m.cps_b)},     {"colours", cps_colours(), CPS_PAL_ENTRIES * 2}};
             for (size_t i = 0; i < sizeof(dumps) / sizeof(dumps[0]); i++)
             {
                 char path[1100];
