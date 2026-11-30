@@ -19,6 +19,7 @@ static const cps_cpsb_t cpsb_CPS_B_21_BT3 = {-1, -1, 6, 4, 2, 0, 14, 12, 10, 32,
 static const cps_cpsb_t cpsb_CPS_B_21_BT4 = {-1, -1, 6, 4, 2, 0, 30, 28, 26, 40, {38, 36, 34, 32}, 48, {0x20, 0x10, 0x02, 0x00, 0x00}};
 static const cps_cpsb_t cpsb_CPS_B_12 = {32, 1026, -1, -1, -1, -1, -1, -1, -1, 44, {42, 40, 38, 36}, 34, {0x02, 0x04, 0x08, 0x00, 0x00}};
 static const cps_cpsb_t cpsb_CPS_B_21_BT5 = {50, -1, 14, 12, 10, 8, 30, 28, 26, 32, {46, 44, 42, 40}, 48, {0x20, 0x04, 0x02, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_17 = {8, 1031, -1, -1, -1, -1, -1, -1, -1, 20, {18, 16, 14, 12}, 10, {0x08, 0x14, 0x02, 0x00, 0x00}};
 
 static const cps_range_t mapper_DM620_ranges[] = {
     {0x08, 0x08000, 0x0bfff, 1},
@@ -279,6 +280,24 @@ static const cps_range_t mapper_VA22B_ranges[] = {
     {0x0f, 0x04000, 0x07fff, 1},
 };
 static const cps_mapper_t mapper_VA22B = {{0x4000, 0x4000, 0x0, 0x0}, mapper_VA22B_ranges, 2};
+static const cps_range_t mapper_STF29_ranges[] = {
+    {0x01, 0x00000, 0x07fff, 0},
+    {0x01, 0x08000, 0x0ffff, 1},
+    {0x01, 0x10000, 0x11fff, 2},
+    {0x08, 0x02000, 0x03fff, 2},
+    {0x02, 0x04000, 0x04fff, 2},
+    {0x04, 0x05000, 0x07fff, 2},
+};
+static const cps_mapper_t mapper_STF29 = {{0x8000, 0x8000, 0x8000, 0x0}, mapper_STF29_ranges, 6};
+static const cps_range_t mapper_S9263B_ranges[] = {
+    {0x01, 0x00000, 0x07fff, 0},
+    {0x01, 0x08000, 0x0ffff, 1},
+    {0x01, 0x10000, 0x11fff, 2},
+    {0x08, 0x02000, 0x03fff, 2},
+    {0x02, 0x04000, 0x04fff, 2},
+    {0x04, 0x05000, 0x07fff, 2},
+};
+static const cps_mapper_t mapper_S9263B = {{0x8000, 0x8000, 0x8000, 0x0}, mapper_S9263B_ranges, 6};
 
 /* the DIP switches' choices: names and values */
 static const char *const dipn_0[] = {"4 coins, 1 credit", "3 coins, 1 credit", "2 coins, 1 credit", "1 coin, 1 credit", "1 coin, 2 credits", "1 coin, 3 credits", "1 coin, 4 credits", "1 coin, 6 credits"};
@@ -314,6 +333,8 @@ static const char *const dipn_29[] = {"More Slowly", "Slowly", "Quickly", "More 
 static const char *const dipn_30[] = {"Very Slow", "Slow", "Fast", "Very Fast"};
 static const char *const dipn_31[] = {"3 Bars", "4 Bars"};
 static const char *const dipn_32[] = {"600k, every 1.400k", "600k, 2000k, 4500k", "1.200k 3.500k", "2000k only"};
+static const char *const dipn_33[] = {"1 credit, no cont.", "2 credits, win stays"};
+static const char *const dipn_34[] = {"2 credits, win stays", "1 credit, no cont."};
 static const uint8_t dipv_0[] = {0x00, 0x01, 0x02, 0x07, 0x06, 0x05, 0x04, 0x03};
 static const uint8_t dipv_1[] = {0x00, 0x08, 0x10, 0x38, 0x30, 0x28, 0x20, 0x18};
 static const uint8_t dipv_2[] = {0xc0, 0x80};
@@ -592,6 +613,35 @@ static const cps_dip_t dips_varth[] = {
     {"Difficulty", "Difficulty" ". Saving restarts game", CPS_DIP_DSWB, 0x07, 8, dipn_12, dipv_14},
     {"Bonus life", "Bonus life" ". Saving restarts game", CPS_DIP_DSWB, 0x18, 4, dipn_32, dipv_25},
     {"Lives", "Lives" ". Saving restarts game", CPS_DIP_DSWC, 0x03, 4, dipn_16, dipv_37},
+    {"Free play", "Free play" ". Saving restarts game", CPS_DIP_DSWC, 0x04, 2, dipn_11, dipv_24},
+    {"Demo sounds", "Demo sounds" ". Saving restarts game", CPS_DIP_DSWC, 0x20, 2, dipn_11, dipv_6},
+    {"Continues", "Continues" ". Saving restarts game", CPS_DIP_DSWC, 0x40, 2, dipn_6, dipv_15},
+};
+static const cps_dip_t dips_sf2[] = {
+    {"Coin A", "Coin A" ". Saving restarts game", CPS_DIP_DSWA, 0x07, 8, dipn_0, dipv_0},
+    {"Coin B", "Coin B" ". Saving restarts game", CPS_DIP_DSWA, 0x38, 8, dipn_0, dipv_1},
+    {"2 coins to start", "2 coins to start" ". Saving restarts game", CPS_DIP_DSWA, 0x40, 2, dipn_11, dipv_15},
+    {"Difficulty", "Difficulty" ". Saving restarts game", CPS_DIP_DSWB, 0x07, 8, dipn_12, dipv_14},
+    {"Free play", "Free play" ". Saving restarts game", CPS_DIP_DSWC, 0x04, 2, dipn_11, dipv_24},
+    {"Demo sounds", "Demo sounds" ". Saving restarts game", CPS_DIP_DSWC, 0x20, 2, dipn_11, dipv_6},
+    {"Continues", "Continues" ". Saving restarts game", CPS_DIP_DSWC, 0x40, 2, dipn_6, dipv_15},
+};
+static const cps_dip_t dips_sf2j[] = {
+    {"Coin A", "Coin A" ". Saving restarts game", CPS_DIP_DSWA, 0x07, 8, dipn_0, dipv_0},
+    {"Coin B", "Coin B" ". Saving restarts game", CPS_DIP_DSWA, 0x38, 8, dipn_0, dipv_1},
+    {"2 coins to start", "2 coins to start" ". Saving restarts game", CPS_DIP_DSWA, 0x40, 2, dipn_11, dipv_15},
+    {"Difficulty", "Difficulty" ". Saving restarts game", CPS_DIP_DSWB, 0x07, 8, dipn_12, dipv_14},
+    {"2 player game", "2 player game" ". Saving restarts game", CPS_DIP_DSWB, 0x08, 2, dipn_33, dipv_12},
+    {"Free play", "Free play" ". Saving restarts game", CPS_DIP_DSWC, 0x04, 2, dipn_11, dipv_24},
+    {"Demo sounds", "Demo sounds" ". Saving restarts game", CPS_DIP_DSWC, 0x20, 2, dipn_11, dipv_6},
+    {"Continues", "Continues" ". Saving restarts game", CPS_DIP_DSWC, 0x40, 2, dipn_6, dipv_15},
+};
+static const cps_dip_t dips_sf2cej[] = {
+    {"Coin A", "Coin A" ". Saving restarts game", CPS_DIP_DSWA, 0x07, 8, dipn_0, dipv_0},
+    {"Coin B", "Coin B" ". Saving restarts game", CPS_DIP_DSWA, 0x38, 8, dipn_0, dipv_1},
+    {"2 coins to start", "2 coins to start" ". Saving restarts game", CPS_DIP_DSWA, 0x40, 2, dipn_11, dipv_15},
+    {"Difficulty", "Difficulty" ". Saving restarts game", CPS_DIP_DSWB, 0x07, 8, dipn_12, dipv_14},
+    {"2 player game", "2 player game" ". Saving restarts game", CPS_DIP_DSWB, 0x08, 2, dipn_34, dipv_12},
     {"Free play", "Free play" ". Saving restarts game", CPS_DIP_DSWC, 0x04, 2, dipn_11, dipv_24},
     {"Demo sounds", "Demo sounds" ". Saving restarts game", CPS_DIP_DSWC, 0x20, 2, dipn_11, dipv_6},
     {"Continues", "Continues" ". Saving restarts game", CPS_DIP_DSWC, 0x40, 2, dipn_6, dipv_15},
@@ -1727,6 +1777,162 @@ static const cps_variant_dips_t vdips_varth[] = {
     {dips_varth, 9, {0xff, 0xf4, 0x9f}},
 };
 
+static const cps_romfile_t files_sf2[] = {
+    {"sf2_29b.10e", 0xbb4af315, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, 0},
+    {"sf2_36b.10f", 0xc02a13eb, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, 0},
+    {"sf2-5m.4a", 0x22c9cc8e, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"sf2-7m.6a", 0x57213be8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"sf2-1m.3a", 0xba529b4f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"sf2-3m.5a", 0x4b1b33a8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"sf2-6m.4c", 0x2c7e2229, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"sf2-8m.6c", 0xb5548f17, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"sf2-2m.3c", 0x14b84312, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"sf2-4m.5c", 0x5e9cd89a, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"sf2-13m.4d", 0x994bfa58, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, 0},
+    {"sf2-15m.6d", 0x3e66ad9d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, 0},
+    {"sf2-9m.3d", 0xc1befaa8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, 0},
+    {"sf2-11m.5d", 0x0627c831, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, 0},
+    {"sf2_9.12a", 0xa4823a1b, 0x10000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"sf2_18.11c", 0x7f162009, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x000000, 0x20000, 0x0, 0},
+    {"sf2_19.12c", 0xbeade53f, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x020000, 0x20000, 0x0, 0},
+    {"sf2e_30g.11e", 0xfe39ee33, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V0},
+    {"sf2e_37g.11f", 0xfb92cd74, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V0},
+    {"sf2e_31g.12e", 0x69a0a301, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V0},
+    {"sf2e_38g.12f", 0x5e22db70, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V0},
+    {"sf2e_28g.9e", 0x8bf9f1e5, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V0},
+    {"sf2e_35g.9f", 0x626ef934, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V0},
+    {"sf-2u_30m.11e", 0x34a1ce02, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V1 | V4},
+    {"sf-2u_37m.11f", 0x8cbff19c, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V1},
+    {"sf-2u_31m.12e", 0x64ebc8d2, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V1 | V4},
+    {"sf-2u_38m.12f", 0x73847443, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V1 | V4},
+    {"sf-2u_28m.9e", 0xeee2b426, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V1 | V4},
+    {"sf-2u_35m.9f", 0xeca8b452, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V1 | V4},
+    {"sf2u_30b.11e", 0x57bd7051, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V2},
+    {"sf2u_37b.11f", 0x4a54d479, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V2},
+    {"sf2u_31b.12e", 0xa673143d, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V2},
+    {"sf2u_38b.12f", 0x4c2ccef7, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V2},
+    {"sf2u_28b.9e", 0x4009955e, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V2},
+    {"sf2u_35b.9f", 0x8c1f3994, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V2},
+    {"sf2j30.bin", 0x79022b31, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V3},
+    {"sf2j37.bin", 0x516776ec, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V3},
+    {"sf2j31.bin", 0xfe15cb39, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V3},
+    {"sf2j38.bin", 0x38614d70, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V3},
+    {"sf2j28.bin", 0xd283187a, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V3},
+    {"sf2j35.bin", 0xd28158e4, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V3},
+    {"sf-2_37l.11f", 0x5b630ed2, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V4},
+}; /* 42 files */
+static const cps_hw_t hw_sf2[] = {
+    /* sf2: Street Fighter II: The World Warrior (World 910522) (cps1_10MHz, ROT0) */
+    {10000000, &cpsb_CPS_B_11, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2um: Street Fighter II: The World Warrior (USA 920312) (cps1_10MHz, ROT0) */
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2ub: Street Fighter II: The World Warrior (USA 910214) (cps1_10MHz, ROT0) */
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2j: Street Fighter II: The World Warrior (Japan 911210, CPS-B-13) (cps1_10MHz, ROT0) */
+    {10000000, &cpsb_CPS_B_13, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2jl: Street Fighter II: The World Warrior (Japan 920312) (cps1_10MHz, ROT0) */
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+};
+static const cps_variant_dips_t vdips_sf2[] = {
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2j, 8, {0xff, 0xf4, 0x9f}},
+    {dips_sf2j, 8, {0xff, 0xf4, 0x9f}},
+};
+
+static const cps_romfile_t files_sf2ce[] = {
+    {"s92_21a.6f", 0x925a7877, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, 0},
+    {"s92-1m.3a", 0x03b0d852, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"s92-3m.5a", 0x840289ec, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"s92-2m.4a", 0xcdb5f027, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"s92-4m.6a", 0xe2799472, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"s92-5m.7a", 0xba8a2761, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"s92-7m.9a", 0xe584bfb5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"s92-6m.8a", 0x21e3f87d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"s92-8m.10a", 0xbefc47df, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"s92-10m.3c", 0x960687d5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, 0},
+    {"s92-12m.5c", 0x978ecd18, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, 0},
+    {"s92-11m.4c", 0xd6ec9a0a, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, 0},
+    {"s92-13m.6c", 0xed2c67f6, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, 0},
+    {"s92_09.11a", 0x08f6b60e, 0x10000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"s92_18.11c", 0x7f162009, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x000000, 0x20000, 0x0, 0},
+    {"s92_19.12c", 0xbeade53f, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x020000, 0x20000, 0x0, 0},
+    {"s92e_23b.8f", 0x0aaa1a3a, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V0},
+    {"s92_22b.7f", 0x2bbe15ed, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V0 | V2},
+    {"s92e_23a.8f", 0x3f846b74, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V1},
+    {"s92_22a.7f", 0x99f1cca4, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V1},
+    {"s92u_23b.8f", 0x996a3015, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V2},
+    {"s92u_23c.8f", 0x0a8b6aa2, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V3},
+    {"s92_22c.7f", 0x5fd8630b, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V3},
+    {"s92j_23b.8f", 0x140876c5, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V4},
+    {"s92j_22b.7f", 0x2fbb3bfe, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V4},
+    {"s92j_23c.8f", 0xf0120635, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V5},
+    {"s92j_22c.7f", 0x8c0b2ed6, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V5},
+}; /* 27 files */
+static const cps_hw_t hw_sf2ce[] = {
+    /* sf2ce: Street Fighter II': Champion Edition (World 920513) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2ceea: Street Fighter II': Champion Edition (World 920313) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2ceub: Street Fighter II': Champion Edition (USA 920513) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2ceuc: Street Fighter II': Champion Edition (USA 920803) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2cejb: Street Fighter II': Champion Edition (Japan 920513) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2cejc: Street Fighter II': Champion Edition (Japan 920803) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+};
+static const cps_variant_dips_t vdips_sf2ce[] = {
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2cej, 8, {0xff, 0xfc, 0x9f}},
+    {dips_sf2cej, 8, {0xff, 0xfc, 0x9f}},
+};
+
+static const cps_romfile_t files_sf2hf[] = {
+    {"s2te_22.7f", 0xaea6e035, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, 0},
+    {"s2te_21.6f", 0xfd200288, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, 0},
+    {"s92-1m.3a", 0x03b0d852, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"s92-3m.5a", 0x840289ec, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"s92-2m.4a", 0xcdb5f027, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"s92-4m.6a", 0xe2799472, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"s92-5m.7a", 0xba8a2761, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"s92-7m.9a", 0xe584bfb5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"s92-6m.8a", 0x21e3f87d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"s92-8m.10a", 0xbefc47df, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"s92_09.11a", 0x08f6b60e, 0x10000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"s92_18.11c", 0x7f162009, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x000000, 0x20000, 0x0, 0},
+    {"s92_19.12c", 0xbeade53f, 0x20000, CPS_R_OKI, CPS_LD_BYTE, 0x020000, 0x20000, 0x0, 0},
+    {"s2te_23.8f", 0x2dd72514, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V0},
+    {"s92-10m.3c", 0x960687d5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, V0 | V1},
+    {"s92-12m.5c", 0x978ecd18, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, V0 | V1},
+    {"s92-11m.4c", 0xd6ec9a0a, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, V0 | V1},
+    {"s92-13m.6c", 0xed2c67f6, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, V0 | V1},
+    {"s2tu_23.8f", 0x89a1fc38, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V1},
+    {"s2tj_23.8f", 0xea73b4dc, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V2},
+    {"s2t_10.3c", 0x3c042686, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, V2},
+    {"s2t_11.4c", 0x8b7e7183, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, V2},
+    {"s2t_12.5c", 0x293c888c, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, V2},
+    {"s2t_13.6c", 0x842b35a4, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, V2},
+}; /* 24 files */
+static const cps_hw_t hw_sf2hf[] = {
+    /* sf2hf: Street Fighter II': Hyper Fighting (World 921209) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2hfu: Street Fighter II': Hyper Fighting (USA 921209) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    /* sf2hfj: Street Fighter II' Turbo: Hyper Fighting (Japan 921209) (cps1_12MHz, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+};
+static const cps_variant_dips_t vdips_sf2hf[] = {
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
+    {dips_sf2cej, 8, {0xff, 0xfc, 0x9f}},
+};
+
 #define CPS_GEN_SETS \
     [CPS_SET_GHOULS] = {"Ghouls'n Ghosts", "GHOULS", "ghouls", {"ghouls", "ghoulsu", "daimakai", "daimakair"}, {"World", "USA", "Japan", "Japan resale"}, 4, files_ghouls, 61, hw_ghouls, vdips_ghouls, 2, CPS_CTRL_4WAY, 0}, \
     [CPS_SET_STRIDER] = {"Strider", "STRIDER", "strider", {"strider", "striderua", "striderj", "striderjr"}, {"USA", "USA, alternate", "Japan", "Japan resale"}, 4, files_strider, 62, hw_strider, vdips_strider, 3, 0, 0}, \
@@ -1745,4 +1951,7 @@ static const cps_variant_dips_t vdips_varth[] = {
     [CPS_SET_KNIGHTS] = {"Knights of the Round", "KNIGHTS", "knights", {"knights", "knightsu", "knightsj"}, {"World", "USA", "Japan"}, 3, files_knights, 15, hw_knights, vdips_knights, 2, 0, 0}, \
     [CPS_SET_G1941] = {"1941: Counter Attack", "1941", "1941", {"1941", "1941r1", "1941u", "1941j"}, {"World", "World, older", "USA", "Japan"}, 4, files_1941, 44, hw_1941, vdips_1941, 2, 0, 1}, \
     [CPS_SET_MERCS] = {"Mercs", "MERCS", "mercs", {"mercs", "mercsu", "mercsur1", "mercsj"}, {"World", "USA", "USA, older", "Japan"}, 4, files_mercs, 46, hw_mercs, vdips_mercs, 2, 0, 1}, \
-    [CPS_SET_VARTH] = {"Varth", "VARTH", "varth", {"varth", "varthr1", "varthu", "varthj", "varthjr"}, {"World", "World, older", "USA", "Japan", "Japan resale"}, 5, files_varth, 51, hw_varth, vdips_varth, 3, 0, 1},
+    [CPS_SET_VARTH] = {"Varth", "VARTH", "varth", {"varth", "varthr1", "varthu", "varthj", "varthjr"}, {"World", "World, older", "USA", "Japan", "Japan resale"}, 5, files_varth, 51, hw_varth, vdips_varth, 3, 0, 1}, \
+    [CPS_SET_SF2] = {"Street Fighter II", "SF2", "sf2", {"sf2", "sf2um", "sf2ub", "sf2j", "sf2jl"}, {"World 910522", "USA 920312", "USA 910214", "Japan 911210", "Japan 920312"}, 5, files_sf2, 42, hw_sf2, vdips_sf2, 6, 0, 0}, \
+    [CPS_SET_SF2CE] = {"Street Fighter II': Champion Edition", "SF2CE", "sf2ce", {"sf2ce", "sf2ceea", "sf2ceub", "sf2ceuc", "sf2cejb", "sf2cejc"}, {"World 920513", "World 920313", "USA 920513", "USA 920803", "Japan 920513", "Japan 920803"}, 6, files_sf2ce, 27, hw_sf2ce, vdips_sf2ce, 6, 0, 0}, \
+    [CPS_SET_SF2HF] = {"Street Fighter II': Hyper Fighting", "SF2HF", "sf2hf", {"sf2hf", "sf2hfu", "sf2hfj"}, {"World 921209", "USA 921209", "Japan 921209"}, 3, files_sf2hf, 24, hw_sf2hf, vdips_sf2hf, 6, 0, 0},

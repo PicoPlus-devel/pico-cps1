@@ -40,6 +40,17 @@ for gf in strider:3200 forgottn:3200 dynwar:3000 willow:3400 unsquad:3600 ffight
   ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 200 "$OUT/$g" --coin 2400 --start 2500 --play 2600 > /dev/null 2>&1
   shot "$g" "$f" "$g"
 done
+# the Street Fighter II games: a fighter picked (button 1) at the select
+# screen, in Champion Edition the next one to the right (E. Honda)
+for gf in sf2:3300 sf2ce:3300 sf2hf:3300; do
+  g=${gf%%:*}
+  f=${gf##*:}
+  pick=()
+  [ "$g" = sf2ce ] && pick=(--keys 2680:1)
+  ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 150 "$OUT/$g" --coin 2400 --start 2500 "${pick[@]}" --keys 2700:10 \
+    --play 2800 > /dev/null 2>&1
+  shot "$g" "$f" "$g"
+done
 # the vertical games, upright
 for gf in 1941:3300 mercs:2850 varth:3000; do
   g=${gf%%:*}

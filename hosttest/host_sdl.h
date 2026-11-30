@@ -29,6 +29,9 @@
 #define HSDL_RIGHT 0x200
 #define HSDL_COIN 0x400
 #define HSDL_START2 0x800
+#define HSDL_L 0x1000
+#define HSDL_R 0x2000
+#define HSDL_DIAMOND 0x10000 /* the keys are laid out as a pad's diamond (CPS_PAD_DIAMOND) */
 
 /* Opens a window for a w x h canvas, shown `rotate` degrees clockwise (0, 90
  * or 270) and `scale` times enlarged, and, when audio_on, a 44.1 kHz s16 mono

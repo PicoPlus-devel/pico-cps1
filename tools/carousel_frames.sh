@@ -46,5 +46,8 @@ shot knights 1500
 shot 1941 1300 --view upright
 shot mercs 5800 --view upright
 shot varth 1250 --view upright
+shot sf2 2000
+shot sf2ce 2000
+shot sf2hf 2000
 
 python3 pico_shared/tools/mkcarousel.py tools/carousel.txt "$out" .

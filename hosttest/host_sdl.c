@@ -187,7 +187,8 @@ void hsdl_audio(const int16_t *buf, int n)
 
 /* Keyboard -> pad. The keys of a USB keyboard on the board
  * (pico_shared/hid_app.cpp), matched by position like the HID usage codes,
- * plus MAME's 5, 1 and 2. */
+ * plus MAME's 5, 1 and 2, and Q and W for the shoulder buttons L and R (the
+ * six-button games), laid out as a pad's diamond. */
 static uint32_t keyboard_pad(void)
 {
     static const struct
@@ -199,14 +200,14 @@ static uint32_t keyboard_pad(void)
         {SDL_SCANCODE_V, HSDL_Y},         {SDL_SCANCODE_A, HSDL_SELECT},  {SDL_SCANCODE_S, HSDL_START},
         {SDL_SCANCODE_UP, HSDL_UP},       {SDL_SCANCODE_DOWN, HSDL_DOWN}, {SDL_SCANCODE_LEFT, HSDL_LEFT},
         {SDL_SCANCODE_RIGHT, HSDL_RIGHT}, {SDL_SCANCODE_5, HSDL_COIN},    {SDL_SCANCODE_1, HSDL_START},
-        {SDL_SCANCODE_2, HSDL_START2},
+        {SDL_SCANCODE_2, HSDL_START2},    {SDL_SCANCODE_Q, HSDL_L},       {SDL_SCANCODE_W, HSDL_R},
     };
     const Uint8 *ks = SDL_GetKeyboardState(NULL);
     uint32_t pad = 0;
     for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
         if (ks[map[i].key])
             pad |= map[i].bit;
-    return pad;
+    return pad | HSDL_DIAMOND;
 }
 
 uint32_t hsdl_poll(int *events)

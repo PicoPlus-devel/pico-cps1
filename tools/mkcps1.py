@@ -71,12 +71,13 @@ def parse_roms(src):
                 region = r.group(2)
                 regions[region] = (num(r.group(1)), r.group(3).strip())
                 continue
-            f = re.match(r'(ROM_LOAD\w*)\(\s*"([^"]+)",\s*([^,]+),\s*([^,]+),\s*(CRC\(([0-9a-fA-F]+)\)|NO_DUMP)', line)
+            f = re.match(r'(ROM_LOAD\w*)\(\s*"([^"]+)",\s*([^,]+),\s*([^,]+),\s*'
+                         r'((?:BAD_DUMP\s+)?CRC\(([0-9a-fA-F]+)\)|NO_DUMP)', line)
             if f:
                 if region in IGNORED_REGIONS:
                     files.append([region, f.group(1), f.group(2), 0, 0, 0, []])
                     continue
-                if f.group(1) not in KINDS or f.group(5) == "NO_DUMP":
+                if f.group(1) not in KINDS or f.group(5) == "NO_DUMP" or f.group(5).startswith("BAD_DUMP"):
                     # an error only for the sets asked for (main)
                     files.append([region, "?" + f.group(1) + " " + f.group(5), f.group(2), 0, 0, 0, []])
                     continue
@@ -92,6 +93,10 @@ def parse_roms(src):
                 if num(sc.group(2)) != 0 or num(sc.group(3)) != 0x8000:
                     raise SystemExit("%s: stars copy %s" % (name, line))
                 regions["stars"] = regions["stars"] + (num(sc.group(1)),)
+                continue
+            if re.match(r"ROM_LOAD", line) and region not in IGNORED_REGIONS:
+                # a file line not understood: an error for the sets asked for
+                files.append([region, "?unparsed " + line.split("(")[0], "", 0, 0, 0, []])
                 continue
             if re.match(r"ROM_(RELOAD|IGNORE|FILL|COPY|LOAD32)", line) and region not in IGNORED_REGIONS:
                 files.append([region, "?" + line.split("(")[0], "", 0, 0, 0, []])

@@ -63,6 +63,19 @@ static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int
             in |= CPS_IN_B1;
         return in;
     }
+    if (buttons >= 6)
+    {
+        /* by position: the punches on the upper buttons, the kicks on the
+         * lower ones (rapid fire does not apply) */
+        static const uint32_t diamond[6] = {CPS_PAD_Y, CPS_PAD_X, CPS_PAD_L, CPS_PAD_B, CPS_PAD_A, CPS_PAD_R};
+        static const uint32_t rows[6] = {CPS_PAD_X, CPS_PAD_Y, CPS_PAD_Z, CPS_PAD_A, CPS_PAD_B, CPS_PAD_C};
+        static const uint32_t cab[6] = {CPS_IN_B1, CPS_IN_B2, CPS_IN_B3, CPS_IN_X4, CPS_IN_X5, CPS_IN_X6};
+        const uint32_t *k = (pad & CPS_PAD_DIAMOND) ? diamond : rows;
+        for (int i = 0; i < 6; i++)
+            if (pad & k[i])
+                in |= cab[i];
+        return in;
+    }
     const int a = (pad & CPS_PAD_A) && (!rapid_a || rapid_phase);
     if (pad & CPS_PAD_Y || a)
         in |= CPS_IN_B1;
@@ -74,6 +87,10 @@ static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int
 uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int controls, int rapid_a, int *settings,
                       int *fps)
 {
+    /* the face buttons' layout, not a button */
+    const uint32_t layout1 = p1 & CPS_PAD_DIAMOND, layout2 = p2 & CPS_PAD_DIAMOND;
+    p1 &= ~(uint32_t)CPS_PAD_DIAMOND;
+    p2 &= ~(uint32_t)CPS_PAD_DIAMOND;
     const uint32_t combo = CPS_PAD_SELECT | CPS_PAD_START;
     const uint32_t pushed = p1 & ~s->prev;
     s->frame++;
@@ -138,9 +155,9 @@ uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int 
         in |= CPS_IN_START2;
     /* while START is held, A toggles the frame rate rather than plays */
     unsigned dial_a, dial_b;
-    uint32_t a = player((p1 & CPS_PAD_START) ? (p1 & ~(uint32_t)CPS_PAD_A) : p1, buttons, controls, rapid_a,
-                        rapid_phase, &dial_a);
-    uint32_t b = player(p2, buttons, controls, rapid_a, rapid_phase, &dial_b);
+    uint32_t a = player(((p1 & CPS_PAD_START) ? (p1 & ~(uint32_t)CPS_PAD_A) : p1) | layout1, buttons, controls,
+                        rapid_a, rapid_phase, &dial_a);
+    uint32_t b = player(p2 | layout2, buttons, controls, rapid_a, rapid_phase, &dial_b);
     /* the dial's counter counts up clockwise */
     if (dial_a & 1)
         in |= CPS_IN_DIAL1_DEC;
@@ -155,6 +172,8 @@ uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int 
         a = four_way(a, &s->dir_prev[0]);
         b = four_way(b, &s->dir_prev[1]);
     }
-    in |= a | CPS_IN_P2(b);
+    /* buttons 4-6 have bits of their own, player 2's above player 1's */
+    const uint32_t xb = CPS_IN_X4 | CPS_IN_X5 | CPS_IN_X6;
+    in |= (a & ~xb) | CPS_IN_P2(b & ~xb) | (a & xb) | CPS_IN_X_P2(b & xb);
     return in;
 }

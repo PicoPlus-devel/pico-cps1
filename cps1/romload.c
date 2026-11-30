@@ -20,7 +20,8 @@
  * allocator of cps_io_t, never the stack: the inflate state alone is about
  * 8 KB. Files are read CHUNK bytes at a time, never whole. A loose file is
  * read twice when it is loaded (once for its CRC, then into place); a zip
- * entry is inflated straight into place.
+ * entry is inflated straight into place, or, when its place is not one piece
+ * (pico-cps1's interleaved files), handed over a piece at a time.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,12 +31,14 @@
 #include "miniz.h"
 
 typedef uint8_t *(*dest_fn)(void *arg, int i);
+typedef void (*put_fn)(void *arg, int i, uint32_t ofs, const uint8_t *p, uint32_t n);
 
 typedef struct
 {
     const cps_set_info_t *s;
     cps_files_t want; /* the files asked for */
     dest_fn dest;       /* NULL: probe */
+    put_fn put;         /* pico-cps1: a streamed file's bytes (dest gave CPS_LOAD_STREAM) */
     void (*done)(void *arg, int i); /* pico-cps1: a file is in place */
     void *arg;
 } job_t;
@@ -195,6 +198,85 @@ static int zip_extract(const cps_io_t *io, void *fh, uint32_t lfh_ofs, int metho
     return ok && crc32_of(dst, size) == crc;
 }
 
+/* Streams one entry to put() a piece at a time (inflated through a window of
+ * TINFL_LZ_DICT_SIZE bytes), verifying the CRC. pico-cps1: the interleaved
+ * files are spread into their regions from the pieces, with no buffer for a
+ * whole file. */
+static int zip_stream(const cps_io_t *io, void *fh, uint32_t lfh_ofs, int method, uint32_t comp_size, uint32_t size,
+                      uint32_t crc, const job_t *j, int idx)
+{
+    uint8_t lfh[30];
+    if (io->read_at(io->ctx, fh, lfh_ofs, lfh, sizeof(lfh)) != (int)sizeof(lfh) || le32(lfh) != ZIP_LFH_SIG)
+        return 0;
+    const uint32_t data_ofs = lfh_ofs + 30 + le16(lfh + 26) + le16(lfh + 28);
+    mz_ulong c = MZ_CRC32_INIT;
+    uint8_t *in = (uint8_t *)tmp_alloc(io, CHUNK);
+    if (!in)
+        return 0;
+    int ok = 0;
+    if (method == 0 && comp_size == size)
+    {
+        /* stored */
+        uint32_t ofs = 0;
+        while (ofs < size)
+        {
+            const uint32_t n = size - ofs < CHUNK ? size - ofs : CHUNK;
+            if (io->read_at(io->ctx, fh, data_ofs + ofs, in, n) != (int)n)
+                break;
+            c = mz_crc32(c, in, n);
+            j->put(j->arg, idx, ofs, in, n);
+            ofs += n;
+        }
+        ok = ofs == size;
+    }
+    else if (method == 8)
+    {
+        uint8_t *dict = (uint8_t *)tmp_alloc(io, TINFL_LZ_DICT_SIZE);
+        tinfl_decompressor *d = dict ? (tinfl_decompressor *)tmp_alloc(io, sizeof(tinfl_decompressor)) : NULL;
+        if (d)
+        {
+            tinfl_init(d);
+            uint32_t in_ofs = 0, in_len = 0, in_pos = 0, out_pos = 0;
+            size_t dict_ofs = 0;
+            for (;;)
+            {
+                if (in_pos == in_len && in_ofs < comp_size)
+                {
+                    in_len = comp_size - in_ofs < CHUNK ? comp_size - in_ofs : CHUNK;
+                    if (io->read_at(io->ctx, fh, data_ofs + in_ofs, in, in_len) != (int)in_len)
+                        break;
+                    in_ofs += in_len;
+                    in_pos = 0;
+                }
+                size_t in_sz = in_len - in_pos, out_sz = TINFL_LZ_DICT_SIZE - dict_ofs;
+                const int more = in_ofs < comp_size ? TINFL_FLAG_HAS_MORE_INPUT : 0;
+                const tinfl_status st = tinfl_decompress(d, in + in_pos, &in_sz, dict, dict + dict_ofs, &out_sz, more);
+                in_pos += (uint32_t)in_sz;
+                if (out_sz)
+                {
+                    if (out_pos + out_sz > size)
+                        break;
+                    c = mz_crc32(c, dict + dict_ofs, out_sz);
+                    j->put(j->arg, idx, out_pos, dict + dict_ofs, (uint32_t)out_sz);
+                    out_pos += (uint32_t)out_sz;
+                }
+                dict_ofs = (dict_ofs + out_sz) & (TINFL_LZ_DICT_SIZE - 1);
+                if (st == TINFL_STATUS_DONE)
+                {
+                    ok = out_pos == size;
+                    break;
+                }
+                if (st < 0 || (st == TINFL_STATUS_NEEDS_MORE_INPUT && in_pos == in_len && in_ofs >= comp_size))
+                    break;
+            }
+        }
+        tmp_free(io, d);
+        tmp_free(io, dict);
+    }
+    tmp_free(io, in);
+    return ok && (uint32_t)c == crc;
+}
+
 static cps_files_t load_zip(const job_t *j, const cps_io_t *io, const char *path, cps_files_t found)
 {
     void *fh = io->open(io->ctx, path);
@@ -251,7 +333,8 @@ static cps_files_t load_zip(const job_t *j, const cps_io_t *io, const char *path
             continue;
         }
         uint8_t *dst = j->dest(j->arg, idx);
-        if (dst && zip_extract(io, fh, lfh_ofs, method, comp_size, dst, size, crc))
+        if (dst == CPS_LOAD_STREAM ? zip_stream(io, fh, lfh_ofs, method, comp_size, size, crc, j, idx)
+                                   : dst && zip_extract(io, fh, lfh_ofs, method, comp_size, dst, size, crc))
         {
             found |= BIT(idx);
             if (j->done)
@@ -286,7 +369,25 @@ static cps_files_t load_loose(const job_t *j, const cps_io_t *io, const char *pa
         {
             /* read again, now that its place is known */
             uint8_t *dst = j->dest(j->arg, idx);
-            if (dst && io->read_at(io->ctx, fh, 0, dst, size) == (int)size && crc32_of(dst, size) == crc)
+            int ok = 0;
+            if (dst == CPS_LOAD_STREAM)
+            {
+                mz_ulong c = MZ_CRC32_INIT;
+                uint32_t ofs = 0;
+                while (ofs < size)
+                {
+                    const uint32_t n = size - ofs < CHUNK ? size - ofs : CHUNK;
+                    if (io->read_at(io->ctx, fh, ofs, buf, n) != (int)n)
+                        break;
+                    c = mz_crc32(c, buf, n);
+                    j->put(j->arg, idx, ofs, buf, n);
+                    ofs += n;
+                }
+                ok = ofs == size && (uint32_t)c == crc;
+            }
+            else
+                ok = dst && io->read_at(io->ctx, fh, 0, dst, size) == (int)size && crc32_of(dst, size) == crc;
+            if (ok)
             {
                 found |= BIT(idx);
                 if (j->done)
@@ -436,13 +537,14 @@ static cps_files_t run(const job_t *j, const cps_io_t *io, const char *dir)
 cps_files_t cps_probe(cps_set_id_t set, const cps_io_t *io, const char *dir)
 {
     const cps_set_info_t *s = &cps_sets[set];
-    job_t j = {s, (s->nfiles >= 64) ? ~(cps_files_t)0 : (BIT(s->nfiles) - 1), NULL, NULL, NULL};
+    job_t j = {s, (s->nfiles >= 64) ? ~(cps_files_t)0 : (BIT(s->nfiles) - 1), NULL, NULL, NULL, NULL};
     return run(&j, io, dir);
 }
 
 cps_files_t cps_load_files(cps_set_id_t set, cps_files_t want, const cps_io_t *io, const char *dir,
-                           uint8_t *(*dest)(void *arg, int i), void (*done)(void *arg, int i), void *arg)
+                           uint8_t *(*dest)(void *arg, int i), put_fn put, void (*done)(void *arg, int i),
+                           void *arg)
 {
-    job_t j = {&cps_sets[set], want, dest, done, arg};
+    job_t j = {&cps_sets[set], want, dest, put, done, arg};
     return run(&j, io, dir);
 }

@@ -59,6 +59,7 @@ LABELS = {
     "Enemy's attack power": "Enemy attack power",
     "Wisdom (questions to win game)": "Questions to win",
     "Infinite Lives (Cheat)": "Infinite lives",
+    "2 Players Game": "2 player game",
 }
 LABEL_MAX, VALUE_MAX = 18, 20
 warnings = []
@@ -78,7 +79,9 @@ def short_value(s):
                  ("Upright 1 Player", "Upright, 1 player"), ("Upright 2 Players", "Upright, 2 players"),
                  (" Players", " players"), ("Level ", ""),
                  ("2 Coins/1 Credit (1 to continue)", "2 coins, 1 to cont."),
-                 ("600k 2.000k and 4500k", "600k, 2000k, 4500k")):
+                 ("600k 2.000k and 4500k", "600k, 2000k, 4500k"),
+                 ("1 Credit/No Continue", "1 credit, no cont."),
+                 ("2 Credits/Winner Continue", "2 credits, win stays")):
         t = t.replace(a, b)
     if t == "1 players":
         t = "1 player"

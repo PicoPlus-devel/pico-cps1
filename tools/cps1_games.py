@@ -47,4 +47,13 @@ GAMES = [
     ("varth", "Varth",
      [("varth", "World"), ("varthr1", "World, older"), ("varthu", "USA"), ("varthj", "Japan"),
       ("varthjr", "Japan resale")]),
+    # wave 5: Street Fighter II, six buttons
+    ("sf2", "Street Fighter II",
+     [("sf2", "World 910522"), ("sf2um", "USA 920312"), ("sf2ub", "USA 910214"), ("sf2j", "Japan 911210"),
+      ("sf2jl", "Japan 920312")]),
+    ("sf2ce", "Street Fighter II': Champion Edition",
+     [("sf2ce", "World 920513"), ("sf2ceea", "World 920313"), ("sf2ceub", "USA 920513"), ("sf2ceuc", "USA 920803"),
+      ("sf2cejb", "Japan 920513"), ("sf2cejc", "Japan 920803")]),
+    ("sf2hf", "Street Fighter II': Hyper Fighting",
+     [("sf2hf", "World 921209"), ("sf2hfu", "USA 921209"), ("sf2hfj", "Japan 921209")]),
 ]

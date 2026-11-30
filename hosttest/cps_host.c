@@ -44,6 +44,9 @@
  *                  F (outdir/ram_F_*.bin)
  *   --dswa N       the DIP switches of DSWA, instead of the variant's default
  *   --dswb N, --dswc N  the same for DSWB and DSWC (N in decimal or 0x hex)
+ *   --flash-part P build part P (0 the program, 1 the graphics) alone first
+ *                  and copy it away, then the others, as the board does for
+ *                  a set too large for PSRAM
  *   --view V       draw the picture turned, as the board does for a vertical
  *                  game: upright (224x384 frames) or flip (turned 180
  *                  degrees); without it the raster as it is
@@ -99,6 +102,7 @@
 #define MAX_PIXELS (CANVAS_W * CANVAS_H)
 static int canvas_w = CANVAS_W, canvas_h = CANVAS_H;
 static int view; /* --view: 0 the raster, else CPS_VIEW_* */
+static int flash_part = -1; /* --flash-part: a part built alone and copied (the board's flash), or -1 */
 
 /* --profile: the 68000's instructions per ROM page and per handler, from
  * Musashi's instruction hook (CPS_M68K_PROFILE, m68kconf.h) */
@@ -474,6 +478,8 @@ int main(int argc, char **argv)
             const int port = argv[a][5] - 'a';
             dsw[port] = (int)strtol(argv[++a], NULL, 0);
         }
+        else if (!strcmp(argv[a], "--flash-part") && a + 1 < argc)
+            flash_part = atoi(argv[++a]);
         else if (!strcmp(argv[a], "--view") && a + 1 < argc)
         {
             a++;
@@ -623,7 +629,25 @@ int main(int argc, char **argv)
     const uint8_t *parts[CPS_P_COUNT];
     uint32_t part_sizes[CPS_P_COUNT];
     double t0 = now_s();
-    const cps_files_t got = cps_load((cps_set_id_t)set, variant, &io, dir, host_alloc, free, parts, part_sizes);
+    cps_files_t got;
+    if (flash_part >= 0 && flash_part < CPS_P_COUNT)
+    {
+        /* as the board does for a set too large for PSRAM: one part built
+         * alone and copied away (into flash there), then the others */
+        const uint8_t *fp[CPS_P_COUNT];
+        uint32_t fs[CPS_P_COUNT];
+        const unsigned one = 1u << flash_part, rest = ((1u << CPS_P_COUNT) - 1) & ~one;
+        got = cps_load_parts((cps_set_id_t)set, variant, &io, dir, host_alloc, free, one, fp, fs);
+        uint8_t *copy = malloc(fs[flash_part] ? fs[flash_part] : 1);
+        memcpy(copy, fp[flash_part], fs[flash_part]);
+        free((void *)fp[flash_part]);
+        got |= cps_load_parts((cps_set_id_t)set, variant, &io, dir, host_alloc, free, rest, parts, part_sizes);
+        parts[flash_part] = copy;
+        part_sizes[flash_part] = fs[flash_part];
+        printf("part %d built alone: %u KB\n", flash_part, fs[flash_part] / 1024);
+    }
+    else
+        got = cps_load((cps_set_id_t)set, variant, &io, dir, host_alloc, free, parts, part_sizes);
     if (got != cps_variant_files((cps_set_id_t)set, variant))
     {
         printf("%s (%s): loading failed\n", si->title, si->variant_set[variant]);

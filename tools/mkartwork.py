@@ -21,7 +21,8 @@ shows them (each pixel 5/3 wide, each row 2 high):
     title3.ppm     theme 0: The King of Dragons logo, under that
     grid1-6.ppm    theme 1: six games in a grid, left to right and top to
                    bottom: Final Fight, Ghouls'n Ghosts, Strider, Captain
-                   Commando, Knights of the Round, The King of Dragons
+                   Commando, Street Fighter II': Hyper Fighting, The King of
+                   Dragons
 
 The tiles follow the two themes of pico-bootLoader, with the geometry of its
 tools/make_category_art.py:
@@ -242,7 +243,7 @@ GRID_COLS = ((0, 105), (107, 213), (215, 320))
 GRID_ROWS = ((0, 119), (121, 240))
 # per cell, the X the cell is centred on, in the 384-pixel picture (where the
 # player is)
-GRID_FOCUS = (85, 140, 150, 110, 200, 180)
+GRID_FOCUS = (85, 140, 150, 110, 190, 180)
 T1_TEXT_Y, T1_TEXT_SIZE, T1_STROKE = 114, 33, "#101820"
 
 

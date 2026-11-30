@@ -22,3 +22,6 @@ knights    knights/frame_01500.ppm       0   0  384  224
 g1941      1941/frame_01300.ppm          0   0  224  384  vertical
 mercs      mercs/frame_05800.ppm         0   0  224  384  vertical
 varth      varth/frame_01250.ppm         0   0  224  384  vertical
+sf2        sf2/frame_02000.ppm           0   0  384  224
+sf2ce      sf2ce/frame_02000.ppm         0   0  384  224
+sf2hf      sf2hf/frame_02000.ppm         0   0  384  224

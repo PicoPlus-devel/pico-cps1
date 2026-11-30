@@ -56,6 +56,10 @@
 #include "vumeter.h"
 #include "wiipad.h"
 
+#include "PicoPlusPsram.h"
+#include "hardware/xip_cache.h"
+#include "miniz.h"
+
 #include "cps1.h"
 #include "cps_input.h"
 
@@ -473,7 +477,8 @@ static uint32_t carouselButtons(uint32_t p)
         b |= CAROUSEL_RIGHT;
     if (p & (CPS_PAD_A | CPS_PAD_START))
         b |= CAROUSEL_PLAY;
-    if (p & ~(uint32_t)(CPS_PAD_UP | CPS_PAD_DOWN | CPS_PAD_LEFT | CPS_PAD_RIGHT | CPS_PAD_A | CPS_PAD_START))
+    if (p & ~(uint32_t)(CPS_PAD_UP | CPS_PAD_DOWN | CPS_PAD_LEFT | CPS_PAD_RIGHT | CPS_PAD_A | CPS_PAD_START |
+                        CPS_PAD_DIAMOND)) // the pad's layout, not a button
         b |= CAROUSEL_OTHER;
     return b;
 }
@@ -564,9 +569,13 @@ static void *fastAlloc(uint32_t size)
     return p;
 }
 
+// NULL when it does not fit (Frens::f_malloc() panics then): a set too large
+// for PSRAM has a part put into flash instead (startSet()).
 static void *psramAlloc(uint32_t size)
 {
-    return Frens::f_malloc(size);
+    if (!Frens::isPsramEnabled() || !size)
+        return nullptr;
+    return PicoPlusPsram::getInstance().Malloc(size);
 }
 
 static void psramFree(void *p)
@@ -803,6 +812,195 @@ static void freePsramParts()
     }
 }
 
+// ---------------------------------------------------------------------------
+// The flash part: a set whose data does not fit PSRAM (Street Fighter II':
+// 8.2 MB) has one part, its program or else its graphics, built alone in
+// PSRAM and copied into flash, where the machine reads it through the XIP
+// cache (and the band fetch's stream). A header in the first sector names
+// the set, its version, the part, its source files and the data's CRC: the
+// copy is made again only when another set or version is started, or when
+// something else was written there (pico-bootLoader flashing a larger
+// application, an emulator's ROM in flash).
+//
+// The flash after the program and its settings sector, as pico_shared places
+// a ROM in flash on a board without PSRAM, to the end of the chip (up to the
+// 16 MB XIP reaches). It is written while the machine is stopped: core1 then
+// runs only the display's interrupt and the sound board's idle check, from
+// SRAM (pico_shared's flash progress screen relies on the same).
+// ---------------------------------------------------------------------------
+#define FLASH_PART_MAGIC 0x31535043u // "CPS1"
+#define FLASH_PART_LAYOUT 1u         // the parts' format (cps_load.c); a change invalidates every copy
+#define FLASH_PART_HEADER 4096u      // a sector for the header, the data after it
+
+struct FlashPartHeader
+{
+    uint32_t magic, layout;
+    char folder[16];
+    uint8_t variant, part, pad[2];
+    uint32_t size;
+    uint32_t crcFiles; // the source files' CRCs
+    uint32_t crcData;  // the data as written
+};
+
+static uintptr_t flashPartBase = 0; // the header's XIP address, or 0: no room
+static uint32_t flashPartRoom = 0;  // the bytes for data after the header
+
+static void openFlashPart()
+{
+    const uint32_t exp = Frens::storage_get_flash_jedec_id() & 0xff;
+    const uint32_t chip = exp >= 20 && exp < 32 ? (1u << exp) : 0;
+    uintptr_t start = (FLASHPARAM_ADDRESS + FLASH_SECTOR_SIZE + 0xffff) & ~(uintptr_t)0xffff;
+    uintptr_t end = XIP_BASE + (chip > 16u * 1024 * 1024 ? 16u * 1024 * 1024 : chip);
+    if (end > XIP_BASE + FLASH_RESERVED_TOP)
+        end -= FLASH_RESERVED_TOP;
+    if (end <= start + FLASH_PART_HEADER)
+        return;
+    flashPartBase = start;
+    flashPartRoom = (uint32_t)(end - start - FLASH_PART_HEADER) & ~0xfffu;
+    printf("Flash part: %lu KB at 0x%08lx\n", (unsigned long)(flashPartRoom / 1024), (unsigned long)start);
+}
+
+static uint32_t partFilesCrc(int set, int v, int part)
+{
+    const cps_files_t f = cps_parts_files((cps_set_id_t)set, v, 1u << part);
+    mz_ulong c = MZ_CRC32_INIT;
+    for (int i = 0; i < cps_sets[set].nfiles; i++)
+        if (f >> i & 1)
+            c = mz_crc32(c, (const uint8_t *)&cps_sets[set].files[i].crc, 4);
+    return (uint32_t)c;
+}
+
+// The header a part in flash would have, without the data's CRC.
+static void flashPartHeaderFor(FlashPartHeader *h, int set, int v, int part)
+{
+    memset(h, 0, sizeof(*h));
+    h->magic = FLASH_PART_MAGIC;
+    h->layout = FLASH_PART_LAYOUT;
+    strncpy(h->folder, cps_sets[set].folder, sizeof(h->folder) - 1);
+    h->variant = (uint8_t)v;
+    h->part = (uint8_t)part;
+    h->size = cps_part_size((cps_set_id_t)set, v, (cps_part_t)part);
+    h->crcFiles = partFilesCrc(set, v, part);
+}
+
+// Whether flash holds the part, whole.
+static bool flashPartValid(int set, int v, int part)
+{
+    if (!flashPartBase)
+        return false;
+    FlashPartHeader want;
+    flashPartHeaderFor(&want, set, v, part);
+    const FlashPartHeader *have = (const FlashPartHeader *)flashPartBase;
+    if (memcmp(have, &want, offsetof(FlashPartHeader, crcData)) != 0)
+        return false;
+    const uint8_t *data = (const uint8_t *)(flashPartBase + FLASH_PART_HEADER);
+    return (uint32_t)mz_crc32(MZ_CRC32_INIT, data, want.size) == have->crcData;
+}
+
+// After a copy into flash the board restarts and starts the set at once:
+// while flash is erased the interrupts are off (up to ~0.2 s a block), the USB
+// host sends no frames, and on the Fruit Jam the onboard hub, and the
+// controller behind it, then stay suspended (pico_shared's ROM writer does
+// the same restart). The set to start goes in watchdog scratch 0 and 1
+// (pico-cps1's own; the SDK uses 4-7, pico_shared 6 and 7 for
+// pico-bootLoader), which a power cycle clears.
+#define START_AFTER_RESTART 0x53504331u // "CPS1"
+
+static void __attribute__((noreturn)) restartToStart(int set)
+{
+    watchdog_hw->scratch[0] = START_AFTER_RESTART;
+    watchdog_hw->scratch[1] = (uint32_t)set;
+    printf("Restarting to start %s\n", cps_sets[set].title);
+    sleep_ms(20); // the message out
+    // watchdog_enable(): pico-bootLoader resumes the application after it
+    watchdog_enable(1, true);
+    while (true)
+        tight_loop_contents();
+}
+
+// The set the board restarted for, or -1.
+static int takeRestartStart()
+{
+    if (watchdog_hw->scratch[0] != START_AFTER_RESTART)
+        return -1;
+    watchdog_hw->scratch[0] = 0;
+    const uint32_t set = watchdog_hw->scratch[1];
+    return set < (uint32_t)CPS_SET_COUNT ? (int)set : -1;
+}
+
+// Copies the part into flash, with pico_shared's progress screen; the header
+// last, so that an interrupted copy is not taken for a whole one.
+static bool writeFlashPart(int set, int v, int part, const uint8_t *data, uint32_t size)
+{
+    if (!flashPartBase || size > flashPartRoom)
+        return false;
+    FlashPartHeader h;
+    flashPartHeaderFor(&h, set, v, part);
+    h.crcData = (uint32_t)mz_crc32(MZ_CRC32_INIT, data, size);
+    const uint32_t ofs = (uint32_t)(flashPartBase - XIP_BASE);
+    const uint32_t span = (FLASH_PART_HEADER + size + 0xfff) & ~0xfffu;
+    printf("Copying %s into flash: %lu KB\n", cps_sets[set].title, (unsigned long)(size / 1024));
+    Frens::flashProgressBegin("Copying game data to flash memory", cps_sets[set].title);
+    // A 64 KB block at a time: erased, then programmed through SRAM in 4 KB
+    // pieces (while flash is programmed the QMI is out of XIP mode, and
+    // PSRAM, on the same QMI, cannot be read; the arena is free until
+    // cps_start()). The USB host stack is run between the steps, as
+    // pico_shared does when it writes a ROM into flash: the interrupts are
+    // off during each step, and a controller left without its host for the
+    // whole copy no longer answers afterwards.
+    uint8_t *const bounce = arena;
+    const uint32_t STEP = 0x10000, PIECE = 4096;
+    static_assert(sizeof(arena) >= 4096, "the copy's bounce buffer");
+    for (uint32_t blk = 0; blk < span; blk += STEP)
+    {
+        const uint32_t n = span - blk < STEP ? span - blk : STEP;
+        Frens::flashEraseSafe(ofs + blk, n);
+        tuh_task();
+        // the data's bytes in this block (the header sector holds none)
+        for (uint32_t at = blk; at < blk + n; at += PIECE)
+        {
+            if (at < FLASH_PART_HEADER || at - FLASH_PART_HEADER >= size)
+                continue;
+            const uint32_t k = at - FLASH_PART_HEADER;
+            const uint32_t len = size - k < PIECE ? size - k : PIECE;
+            const uint32_t padded = (len + 0xff) & ~0xffu; // whole pages
+            memset(bounce + len, 0xff, padded - len);
+            memcpy(bounce, data + k, len);
+            Frens::flashProgramSafe(ofs + at, bounce, padded);
+            tuh_task();
+        }
+        Frens::flashProgressUpdate(blk + n, span);
+    }
+    memset(bounce, 0xff, 256);
+    memcpy(bounce, &h, sizeof(h));
+    Frens::flashProgramSafe(ofs, bounce, 256);
+    xip_cache_invalidate_range(ofs, span);
+    const bool ok = flashPartValid(set, v, part);
+    Frens::flashProgressEnd(ok);
+    return ok;
+}
+
+// Whether the parts in mask fit PSRAM as the loader takes them (each its own
+// block, in order), with room for its scratch buffers: tried, then given back.
+static bool partsFit(int set, int v, unsigned mask)
+{
+    void *blk[CPS_P_COUNT + 1] = {};
+    bool ok = true;
+    for (int p = 0; p < CPS_P_COUNT && ok; p++)
+        if (mask >> p & 1)
+        {
+            const uint32_t n = cps_part_size((cps_set_id_t)set, v, (cps_part_t)p);
+            if (n && !(blk[p] = psramAlloc(n)))
+                ok = false;
+        }
+    if (ok && !(blk[CPS_P_COUNT] = psramAlloc(96 * 1024)))
+        ok = false;
+    for (int p = 0; p <= CPS_P_COUNT; p++)
+        if (blk[p])
+            psramFree(blk[p]);
+    return ok;
+}
+
 static void startSet(int set)
 {
     const int v = available[set];
@@ -813,8 +1011,54 @@ static void startSet(int set)
     const uint64_t t0 = Frens::time_us();
     waitSound(); // the sound board is not running on core1 while it is set up
     freePsramParts();
-    const cps_files_t got = cps_load((cps_set_id_t)set, v, &romIo, dir, psramAlloc, psramFree, parts, sizes);
-    if (got != cps_variant_files((cps_set_id_t)set, v))
+
+    // the part that goes into flash, if the set does not fit PSRAM
+    const unsigned all = (1u << CPS_P_COUNT) - 1;
+    int inFlash = -1;
+    if (!partsFit(set, v, all))
+    {
+        if (partsFit(set, v, all & ~(1u << CPS_P_MAIN)))
+            inFlash = CPS_P_MAIN;
+        else if (partsFit(set, v, all & ~(1u << CPS_P_GFX)))
+            inFlash = CPS_P_GFX;
+        const uint32_t need = inFlash >= 0 ? cps_part_size((cps_set_id_t)set, v, (cps_part_t)inFlash) : 0;
+        if (inFlash < 0 || !flashPartBase || need > flashPartRoom)
+        {
+            drawFailedScreen(set, inFlash < 0 ? "It does not fit this board's PSRAM."
+                                              : "It needs more flash than this board has.");
+            state = State::Failed;
+            return;
+        }
+        if (!flashPartValid(set, v, inFlash))
+        {
+            const uint8_t *fp[CPS_P_COUNT];
+            uint32_t fs[CPS_P_COUNT];
+            const cps_files_t one = cps_parts_files((cps_set_id_t)set, v, 1u << inFlash);
+            if ((cps_load_parts((cps_set_id_t)set, v, &romIo, dir, psramAlloc, psramFree, 1u << inFlash, fp, fs) &
+                 one) != one)
+            {
+                for (int p = 0; p < CPS_P_COUNT; p++)
+                    if (fp[p])
+                        psramFree((void *)fp[p]);
+                drawFailedScreen(set, "Its files could not be read.");
+                state = State::Failed;
+                return;
+            }
+            const bool ok = writeFlashPart(set, v, inFlash, fp[inFlash], fs[inFlash]);
+            psramFree((void *)fp[inFlash]);
+            if (!ok)
+            {
+                drawFailedScreen(set, "It could not be copied into flash.");
+                state = State::Failed;
+                return;
+            }
+            restartToStart(set); // see restartToStart()
+
+        }
+    }
+    const unsigned mask = inFlash >= 0 ? all & ~(1u << inFlash) : all;
+    const cps_files_t got = cps_load_parts((cps_set_id_t)set, v, &romIo, dir, psramAlloc, psramFree, mask, parts, sizes);
+    if (got != cps_parts_files((cps_set_id_t)set, v, mask))
     {
         drawFailedScreen(set, "Its files could not be read.");
         state = State::Failed;
@@ -822,6 +1066,12 @@ static void startSet(int set)
     }
     for (int p = 0; p < CPS_P_COUNT; p++)
         psramParts[p] = parts[p];
+    if (inFlash >= 0)
+    {
+        parts[inFlash] = (const uint8_t *)(flashPartBase + FLASH_PART_HEADER);
+        sizes[inFlash] = cps_part_size((cps_set_id_t)set, v, (cps_part_t)inFlash);
+        printf("%s: its %s from flash\n", cps_sets[set].title, inFlash == CPS_P_MAIN ? "program" : "graphics");
+    }
     arenaUsed = 0;
     cps_start((cps_set_id_t)set, v, parts, sizes, fastAlloc, psramAlloc);
     startDips(set, v);
@@ -1823,6 +2073,8 @@ static uint32_t nespadGameBits(uint16_t n, uint8_t type)
         if (n & (1u << 1)) b |= B::Y;
         if (n & (1u << 8)) b |= B::A;
         if (n & (1u << 9)) b |= B::X;
+        if (n & (1u << 10)) b |= B::L;
+        if (n & (1u << 11)) b |= B::R;
     }
     return b;
 }
@@ -1842,7 +2094,18 @@ static uint32_t padBits(uint32_t b)
     if (b & B::DOWN) p |= CPS_PAD_DOWN;
     if (b & B::LEFT) p |= CPS_PAD_LEFT;
     if (b & B::RIGHT) p |= CPS_PAD_RIGHT;
+    if (b & B::L) p |= CPS_PAD_L;
+    if (b & B::R) p |= CPS_PAD_R;
+    if (b & B::C) p |= CPS_PAD_C;
+    if (b & B::Z) p |= CPS_PAD_Z;
     return p;
+}
+
+// A Mega Drive pad (pico_shared's names): A, B, C below X, Y, Z.
+static bool megaDrivePad(const io::GamePadState &gp)
+{
+    const char *n = gp.GamePadShortName;
+    return n && (!strcmp(n, "GM1") || !strcmp(n, "GM2") || !strcmp(n, "MD"));
 }
 
 // The two players' controllers. Player 1: the first USB pad, the first GPIO
@@ -1873,8 +2136,13 @@ static void readPads(uint16_t wii, uint32_t *p1, uint32_t *p2)
     if (wii & (1u << 7)) a |= B::RIGHT;
     if (wii & (1u << 8)) a |= B::X;
     if (wii & (1u << 9)) a |= B::Y;
-    *p1 = padBits(a);
-    *p2 = padBits(b);
+    if (wii & (1u << 10)) a |= B::L;
+    if (wii & (1u << 11)) a |= B::R;
+    // the face buttons' layout (the six-button games): the Mega Drive's two
+    // rows for its pads, else a diamond (SNES, PlayStation, Xbox, the GPIO
+    // pads, the Wii Classic controller, a keyboard)
+    *p1 = padBits(a) | (gp.connected && megaDrivePad(gp) ? 0 : CPS_PAD_DIAMOND);
+    *p2 = padBits(b) | (gp2.connected && megaDrivePad(gp2) ? 0 : CPS_PAD_DIAMOND);
 }
 
 // ---------------------------------------------------------------------------
@@ -2310,8 +2578,18 @@ int main()
     printf("Sound board on core1\n");
 
     printf("PSRAM: %s\n", Frens::isPsramEnabled() ? "yes" : "no: the game cannot run");
+    // the core's lasting memory first, so that the sets' data has PSRAM in
+    // one piece
+    if (Frens::isPsramEnabled() && !cps_reserve(psramAlloc))
+        printf("PSRAM: the graphics RAM could not be had\n");
+    openFlashPart();
     probeSets();
-    enterSets();
+    // started again after copying a set's data into flash: that set at once
+    const int restartSet = takeRestartStart();
+    if (restartSet >= 0 && available[restartSet] >= 0)
+        startSet(restartSet);
+    else
+        enterSets();
 
     paceFrame(true);
     lastFrameUs = Frens::time_us();

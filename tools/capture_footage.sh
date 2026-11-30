@@ -4,7 +4,7 @@
 #
 #   tools/capture_footage.sh <romroot> <outdir>
 #
-# <romroot> holds the folders GHOULS, STRIDER, KOD, FFIGHT, KNIGHTS and
+# <romroot> holds the folders GHOULS, STRIDER, KOD, FFIGHT, SF2HF and
 # CAPTCOMM as on the SD card. The host harness plays each game's attract mode, then the game
 # with the input of tools/screenshots.sh; each picture is a 384x224 PPM. The
 # frames were chosen with each game's first version; another version may
@@ -34,7 +34,10 @@ run ghouls 1801 ghouls_play --coin 1100 --start 1200 --play 1300
 run ffight 3201 ffight_play --coin 2400 --start 2500 --play 2600
 run strider 3201 strider_play --coin 2400 --start 2500 --play 2600
 run captcomm 3201 captcomm_play --coin 2400 --start 2500 --play 2600
-run knights 3801 knights_play --coin 2400 --start 2500 --play 2600
+# frame 3300 itself: Ryu's flying kick (a fighter picked at the select screen)
+mkdir -p "$out/sf2hf_play"
+./hosttest/cps_host "$roms" sf2hf 3301 3300 "$out/sf2hf_play" --coin 2400 --start 2500 --keys 2700:10 --play 2800 \
+  > /dev/null 2>&1
 run kod 3601 kod_play --coin 2400 --start 2500 --play 2600
 
 grab() { cp "$out/$1" "$out/$2.ppm"; echo "$1 -> $out/$2.ppm"; }
@@ -46,5 +49,5 @@ grab ffight_play/frame_03200.ppm grid1     # Final Fight, Cody in the street
 grab ghouls_play/frame_01800.ppm grid2     # Ghouls'n Ghosts, Arthur in the graveyard
 grab strider_play/frame_03200.ppm grid3    # Strider among the domes
 grab captcomm_play/frame_03200.ppm grid4   # Captain Commando in the city
-grab knights_play/frame_03800.ppm grid5    # Knights of the Round, the village
+grab sf2hf_play/frame_03300.ppm grid5      # Street Fighter II': Hyper Fighting, Ryu's kick at Zangief
 grab kod_play/frame_03600.ppm grid6        # The King of Dragons, the forest

@@ -270,7 +270,13 @@ static unsigned CPS_HOT(cps_b_r)(unsigned offset)
     if (b->mult_hi >= 0 && (int)offset == b->mult_hi)
         return ((uint32_t)m.cps_b[b->mult_factor1 / 2] * m.cps_b[b->mult_factor2 / 2]) >> 16;
     if (m.hw->in2_addr && offset == m.hw->in2_addr)
-        return 0xff; /* the third player (none yet) */
+    {
+        if (!m.six_buttons)
+            return 0xff; /* the third player (none yet) */
+        /* buttons 4-6: player 1 in bits 0-2, player 2 in bits 4-6 */
+        const unsigned x = (m.inputs / CPS_IN_X4) & 0x3f;
+        return (uint16_t)~((x & 7) | (x & 0x38) << 1) & 0xff;
+    }
     if (m.hw->in3_addr && offset == m.hw->in3_addr)
         return 0xff; /* the fourth */
     return 0xffff;
@@ -418,7 +424,23 @@ static const hot_pages_t hot_pages[CPS_SET_COUNT] = {
     [CPS_SET_G1941] = {8, {0, 1, 84, 15, 85, 2, 40, 4}},
     [CPS_SET_MERCS] = {8, {5, 0, 6, 4, 45, 36, 3, 9}},
     [CPS_SET_VARTH] = {8, {0, 1, 3, 112, 78, 31, 2, 5}},
+    [CPS_SET_SF2] = {8, {127, 0, 2, 9, 1, 16, 50, 126}},
+    [CPS_SET_SF2CE] = {8, {0, 9, 20, 1, 55, 3, 2, 59}},
+    [CPS_SET_SF2HF] = {8, {46, 81, 4, 29, 28, 6, 80, 2}},
 };
+
+_Static_assert(CPS_RESERVED_BYTES == CPS_GFXRAM_BYTES + CPS_EMPTY_BYTES + CPS_STARS_BYTES, "cps1.h");
+
+int cps_reserve(cps_alloc_fn slow)
+{
+    if (!m.gfxram)
+        m.gfxram = (uint16_t *)slow(CPS_GFXRAM_BYTES);
+    if (!m.empty)
+        m.empty = (uint8_t *)slow(CPS_EMPTY_BYTES);
+    if (!m.stars)
+        m.stars = (uint8_t *)slow(CPS_STARS_BYTES);
+    return m.gfxram && m.empty && m.stars;
+}
 
 int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const uint32_t *part_sizes,
               cps_alloc_fn fast, cps_alloc_fn slow)
@@ -435,6 +457,7 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
     m.hw = &cps_sets[set].hw[variant];
     m.cpsb = m.hw->cpsb;
     m.dial_on = (cps_sets[set].controls & CPS_CTRL_DIAL) != 0;
+    m.six_buttons = cps_sets[set].buttons >= 5 && m.hw->in2_addr; /* not the quiz games: button 4 on IN1 */
     /* 512 pixels of the 8 MHz pixel clock a line */
     m.line_cycles = m.hw->clock / 12500u;
     m.frame_cycles = m.line_cycles * CPS_LINES;

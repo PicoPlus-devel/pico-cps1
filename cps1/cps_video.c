@@ -14,17 +14,23 @@
  *   - scroll3, 32x32 tiles (2048 x 2048), 14-bit codes.
  * The sprites: up to 256 entries of 4 words (X, Y, code, attributes) up to
  * the first whose attributes are 0xffxx; blocks of up to 16 x 16 tiles of
- * 16x16. Drawn in table order, each over the ones before, from the table
- * latched at the start of the frame's vblank.
+ * 16x16, from the table latched at the start of the frame's vblank. The
+ * first entry in the table is in front: where it has a pixel, no later one
+ * shows (MAME draws them in table order, each marking the pixels it has, and
+ * a marked pixel is not drawn again: gfx_element::prio_transpen() sets the
+ * priority mask's high bit). Here a band's sprites are drawn from the last
+ * entry to the first, each over the ones before: the same picture.
  *
  * The CPS-B's layer control register orders the four (0 the sprites) from
  * the back, and enables the tile layers. The layer just below the sprites
  * may cover them with some of its pens: each tile's group picks one of four
  * priority masks, and a sprite pixel over such a pen is hidden. MAME draws
- * that with a priority bitmap: the layer's covering pens mark 1, and a
- * sprite pixel is drawn where the mark is not 1 and marks 31 wherever the
- * sprite has a pixel; so only the first sprite in the table over a covering
- * pen is hidden there, and one after it shows. That is kept.
+ * that with a priority bitmap: the layer's covering pens mark 1, a sprite
+ * pixel is drawn where nothing is marked, and every pixel a sprite has
+ * marks 31, which keeps the later sprites out: the first sprite over a
+ * covering pen is hidden there, and with it every later one. So a covering
+ * pen hides all the sprites. Sprites a second time in the layer order (after
+ * another layer) draw nothing: every pixel they have is marked already.
  *
  * Pen 15 is transparent, tiles and sprites alike; a tile the B-board's mapper
  * does not reach is transparent. Colours: 6 pages of 512 (the sprites,
@@ -51,6 +57,12 @@
  * r + 16.
  */
 #include "cps_internal.h"
+
+/* the host harness's reference for the sprites' priority: MAME's priority
+ * bitmap as it is (see the top), against the drawing here */
+#ifndef CPS_REF_SPRITES
+#define CPS_REF_SPRITES 0
+#endif
 
 /* the palette as RGB555 */
 static uint16_t CPS_RAM_DATA colours[CPS_PAL_ENTRIES];
@@ -560,13 +572,18 @@ CPS_INLINE void put8(uint16_t *d, uint32_t w, uint32_t op, const uint16_t *pal)
         put8_some(d, w, op, pal);
 }
 
-/* the band's priority planes, a bit a pixel */
+/* the band's priority plane, a bit a pixel: the covering pens of the layer
+ * below the sprites (MAME's 1); the sprites come after it */
 #define PW (CPS_W / 32)
-static uint32_t CPS_RAM_DATA cover[16][PW], touched[16][PW];
-static uint8_t band_marks; /* the planes are in use for this band */
+static uint32_t CPS_RAM_DATA cover[16][PW];
+#if CPS_REF_SPRITES
+/* the host harness's reference: MAME's 31, the pixels sprites have */
+static uint32_t touched[16][PW];
+#endif
+static uint8_t band_marks; /* the plane is in use for this band */
 
 /* a word of a tile of the layer below the sprites at row r, pixel x: its
- * covering pens (hi) marked (MAME's pri |= 1: not where a sprite was) */
+ * covering pens (hi) marked */
 static inline void CPS_HOT(mark8)(int r, int x, uint32_t w, unsigned hi, int k0, int k1)
 {
     for (int k = k0; k < k1; k++)
@@ -576,8 +593,11 @@ static inline void CPS_HOT(mark8)(int r, int x, uint32_t w, unsigned hi, int k0,
         {
             const int xx = x + k;
             const uint32_t bit = 1u << (xx & 31);
-            if (!(touched[r][xx >> 5] & bit))
-                cover[r][xx >> 5] |= bit;
+#if CPS_REF_SPRITES
+            if (touched[r][xx >> 5] & bit)
+                continue;
+#endif
+            cover[r][xx >> 5] |= bit;
         }
     }
 }
@@ -699,9 +719,13 @@ static void CPS_HOT(fetch_wait)(const uint32_t *end)
 }
 
 /* mark8 for all 8 pixels of a word within the picture's columns: the bits
- * of the pixels with a covering pen, set in `cover` where not touched */
+ * of the pixels with a covering pen, set in `cover` */
 CPS_INLINE void mark8_all(int r, int xx, uint32_t w, unsigned hi)
 {
+#if CPS_REF_SPRITES
+    mark8(r, xx, w, hi, 0, 8);
+    return;
+#endif
     unsigned b = 0;
     for (int k = 0; k < 8; k++)
         b |= ((hi >> ((w >> (4 * k)) & 15)) & 1u) << k;
@@ -709,9 +733,7 @@ CPS_INLINE void mark8_all(int r, int xx, uint32_t w, unsigned hi)
         return;
     const int i = xx >> 5, sft = xx & 31;
     uint32_t *const cv = cover[r];
-    const uint32_t *const tc = touched[r];
-    const uint64_t t64 = tc[i] | (i + 1 < PW ? (uint64_t)tc[i + 1] << 32 : 0);
-    const uint64_t m64 = ((uint64_t)b << sft) & ~t64;
+    const uint64_t m64 = (uint64_t)b << sft;
     cv[i] |= (uint32_t)m64;
     if (i + 1 < PW)
         cv[i + 1] |= (uint32_t)(m64 >> 32);
@@ -865,7 +887,7 @@ static void CPS_HOT(draw_sprite_jobs)(int j0, int j1)
         const int x0 = t->x - CPS_PIC_LEFT;
         const uint16_t *pal = &colours[t->cf & 0x1ff];
         const int whole = x0 >= wx0 && x0 <= wx1 - 16;
-        if (whole && !band_marks)
+        if (!CPS_REF_SPRITES && whole && !band_marks)
         {
             /* wholly inside the band's columns, no priority: the rows
              * fetched are from the lowest in memory, a flipped tile's first
@@ -913,32 +935,40 @@ static void CPS_HOT(draw_sprite_jobs)(int j0, int j1)
                 op_lo &= range8(a0 < 8 ? a0 : 8, a1 < 8 ? a1 : 8);
                 op_hi &= range8(a0 > 8 ? a0 - 8 : 0, a1 > 8 ? a1 - 8 : 0);
             }
+#if CPS_REF_SPRITES
+            /* MAME's priority bitmap, as it is: drawn where neither covered
+             * nor had by a sprite before; every pixel marks the place (31) */
+            for (int p = 0; p < 16; p++)
+            {
+                const uint32_t w = p < 8 ? lo : hi, op = p < 8 ? op_lo : op_hi;
+                const int q = p & 7;
+                if (!((op >> (4 * q + 3)) & 1))
+                    continue;
+                const int xx = x0 + p;
+                const uint32_t bit = 1u << (xx & 31);
+                if (!((cover[r][xx >> 5] | touched[r][xx >> 5]) & bit))
+                    d[xx] = pal[(w >> (4 * q)) & 15];
+                touched[r][xx >> 5] |= bit;
+            }
+            continue;
+#endif
             if (!band_marks)
             {
                 put8(d + x0, lo, op_lo, pal);
                 put8(d + x0 + 8, hi, op_hi, pal);
                 continue;
             }
-            /* MAME's priority: drawn where not covered; every pixel of the
-             * sprite marks the place as touched (31). Within the band's
-             * columns, 16 pixels at a time as bits. */
+            /* not where the layer below covers them: within the band's
+             * columns, 16 pixels at a time as bits */
             if (whole)
             {
                 const unsigned o = nib_bits(op_lo) | nib_bits(op_hi) << 8;
                 const int i = x0 >> 5, sft = x0 & 31;
-                uint32_t *const cv = cover[r], *const tc = touched[r];
+                const uint32_t *const cv = cover[r];
                 const uint64_t c64 = cv[i] | (i + 1 < PW ? (uint64_t)cv[i + 1] << 32 : 0);
                 const unsigned drawn = o & ~(unsigned)(c64 >> sft);
                 put8(d + x0, lo, op_lo & bits_nib(drawn & 0xff), pal);
                 put8(d + x0 + 8, hi, op_hi & bits_nib(drawn >> 8), pal);
-                const uint64_t m64 = (uint64_t)o << sft;
-                cv[i] &= ~(uint32_t)m64;
-                tc[i] |= (uint32_t)m64;
-                if (i + 1 < PW)
-                {
-                    cv[i + 1] &= ~(uint32_t)(m64 >> 32);
-                    tc[i + 1] |= (uint32_t)(m64 >> 32);
-                }
                 continue;
             }
             for (int p = 0; p < 16; p++)
@@ -948,11 +978,8 @@ static void CPS_HOT(draw_sprite_jobs)(int j0, int j1)
                 if (!((op >> (4 * q + 3)) & 1))
                     continue;
                 const int xx = x0 + p;
-                const uint32_t bit = 1u << (xx & 31);
-                if (!(cover[r][xx >> 5] & bit))
+                if (!(cover[r][xx >> 5] & (1u << (xx & 31))))
                     d[xx] = pal[(w >> (4 * q)) & 15];
-                cover[r][xx >> 5] &= ~bit;
-                touched[r][xx >> 5] |= bit;
             }
         }
     }
@@ -1144,8 +1171,12 @@ static void CPS_HOT(list_layer)(int l, int y0, int n, int32_t sx, int mark, int 
 static void CPS_HOT(list_sprites)(int band, int y0, int n, int wx0, int wx1)
 {
     const int Y0 = y0 + CPS_PIC_TOP;
-    for (int k = band_start[band]; k < band_start[band + 1]; k++)
+    /* the last first: each over the ones before, the first entry in front
+     * (the reference: the first first, as MAME, see the top) */
+    const int k0 = band_start[band], k1 = band_start[band + 1];
+    for (int i = k0; i < k1; i++)
     {
+        const int k = CPS_REF_SPRITES ? i : k1 - 1 - (i - k0);
         const sprite_tile_t *t = &tiles[band_tiles[k]];
         const int x0 = t->x - CPS_PIC_LEFT;
         if (x0 >= wx1 || x0 <= wx0 - 16)
@@ -1220,7 +1251,13 @@ static void CPS_HOT(render_band)(uint16_t *fb, int stride, int y0, int n, int wx
     if (band_marks)
         for (int r = 0; r < n; r++)
             for (int w = wx0 >> 5; w <= (wx1 - 1) >> 5; w++)
+                cover[r][w] = 0;
+#if CPS_REF_SPRITES
+    if (has_sprites)
+        for (int r = 0; r < n; r++)
+            for (int w = wx0 >> 5; w <= (wx1 - 1) >> 5; w++)
                 cover[r][w] = touched[r][w] = 0;
+#endif
     /* the layers' and sprites' tiles listed, their graphics fetched while
      * the next are listed, then drawn */
     band_fb = fb;
@@ -1230,17 +1267,19 @@ static void CPS_HOT(render_band)(uint16_t *fb, int stride, int y0, int n, int wx
     band_wx1 = wx1;
     nsteps = 0;
     CPS_PROF_START(t1);
+    int sprites_done = 0; /* sprites again later in the order draw nothing (see the top) */
     for (int i = 0; i < 4; i++)
     {
         const int l = order[i];
         if (l == 0)
         {
-            if (has_sprites)
+            if (has_sprites && (CPS_REF_SPRITES || !sprites_done))
             {
                 begin_step(0, 0);
                 list_sprites(band, y0, n, wx0, wx1);
                 pump();
             }
+            sprites_done = 1;
             continue;
         }
         if (!layers[l].enable || !(cps_video_mask & (1 << (l - 1))))

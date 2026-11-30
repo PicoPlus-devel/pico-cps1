@@ -74,6 +74,13 @@ typedef enum
 #define CPS_IN_DIAL2_DEC 0x800000u
 #define CPS_IN_DIAL2_INC 0x1000000u
 #define CPS_DIAL_STEP 20 /* counts a frame held (MAME's PORT_KEYDELTA); Forgotten Worlds: 64 an aim direction of 32 */
+/* Buttons 4 to 6 of the six-button games (Street Fighter II: the kicks),
+ * which the CPS-B reads on its extra port (MAME's IN2), player 1 and, with
+ * CPS_IN_X_P2, player 2. */
+#define CPS_IN_X4 0x2000000u
+#define CPS_IN_X5 0x4000000u
+#define CPS_IN_X6 0x8000000u
+#define CPS_IN_X_P2(b) ((uint32_t)(b) << 3)
 
 /* --- File access, implemented by the board (FatFs) and the host (stdio) --- */
 
@@ -271,11 +278,16 @@ int cps_variant_nearest(cps_set_id_t set, cps_files_t found);
 cps_files_t cps_probe(cps_set_id_t set, const cps_io_t *io, const char *dir);
 
 /* The ROM loader: loads the files in `want` from dir, each to dest(arg, i)
- * (i = its index in the set's files), which may return NULL to skip one;
- * done(arg, i), when not NULL, is called after file i is in place. Returns
- * the mask of the wanted files found. */
+ * (i = its index in the set's files), which may return NULL to skip one, or
+ * CPS_LOAD_STREAM: then the file's bytes are handed to put(arg, i, offset,
+ * bytes, n) in pieces, in order, as they are read or inflated. done(arg, i),
+ * when not NULL, is called after file i is in place and its CRC checked.
+ * Returns the mask of the wanted files found. */
+#define CPS_LOAD_STREAM ((uint8_t *)1)
 cps_files_t cps_load_files(cps_set_id_t set, cps_files_t want, const cps_io_t *io, const char *dir,
-                           uint8_t *(*dest)(void *arg, int i), void (*done)(void *arg, int i), void *arg);
+                           uint8_t *(*dest)(void *arg, int i),
+                           void (*put)(void *arg, int i, uint32_t ofs, const uint8_t *p, uint32_t n),
+                           void (*done)(void *arg, int i), void *arg);
 
 /* --- The machine's data ---------------------------------------------------
  * What the machine runs from, built from the ROMs in memory from alloc (PSRAM
@@ -295,6 +307,15 @@ typedef enum
  * complete only when the variant's files are all in it. */
 cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
                      void (*free_fn)(void *), const uint8_t **parts, uint32_t *part_sizes);
+/* The same for the parts in part_mask (bit CPS_P_*) only: a set too large
+ * for PSRAM has one part built first and copied into flash (main.cpp).
+ * Complete when the returned mask holds cps_parts_files(). */
+cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
+                           void (*free_fn)(void *), unsigned part_mask, const uint8_t **parts, uint32_t *part_sizes);
+/* The files of variant v that the parts in part_mask are built from, and a
+ * part's size. */
+cps_files_t cps_parts_files(cps_set_id_t set, int v, unsigned part_mask);
+uint32_t cps_part_size(cps_set_id_t set, int v, cps_part_t part);
 
 /* --- Life cycle ------------------------------------------------------------ */
 
@@ -303,6 +324,13 @@ void cps_init(cps_fmt_t fmt, int samplerate);
 
 /* Memory the core keeps for good, or NULL when it cannot be had. */
 typedef void *(*cps_alloc_fn)(uint32_t size);
+
+/* The memory the core keeps from `slow` (PSRAM) for every set (the
+ * graphics RAM and the tables made from the graphics): taken here, before a
+ * set's data, so that PSRAM is not split between sets; else by cps_start.
+ * Returns 0 when it cannot be had. */
+int cps_reserve(cps_alloc_fn slow);
+#define CPS_RESERVED_BYTES (0x40000u + 0x8000u + 0x2000u)
 
 /* Starts the machine on the parts (which must stay where they are), with
  * `fast` (SRAM on the board) for what it reads most and `slow` (PSRAM) for

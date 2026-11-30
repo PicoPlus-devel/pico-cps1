@@ -25,6 +25,9 @@ typedef enum
     CPS_SET_G1941,
     CPS_SET_MERCS,
     CPS_SET_VARTH,
+    CPS_SET_SF2,
+    CPS_SET_SF2CE,
+    CPS_SET_SF2HF,
     CPS_SET_COUNT
 } cps_set_id_t;
 
@@ -48,6 +51,9 @@ typedef enum
     root "/KNIGHTS" "|" \
     root "/1941" "|" \
     root "/MERCS" "|" \
-    root "/VARTH"
+    root "/VARTH" "|" \
+    root "/SF2" "|" \
+    root "/SF2CE" "|" \
+    root "/SF2HF"
 
 #endif

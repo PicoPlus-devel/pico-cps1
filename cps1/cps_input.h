@@ -9,6 +9,10 @@
  *   aim counterclockwise, A clockwise, B or X fires (as the Mega Drive
  *   version has them: the left and right buttons turn, the middle one
  *   fires); rapid fire does not apply, the game fires while held.
+ *   Street Fighter II, six buttons by position: the jab, strong and fierce
+ *   punches on Y, X and L, the short, forward and roundhouse kicks on B, A
+ *   and R, as the SNES version has them; on a Mega Drive pad with six
+ *   buttons the punches on X, Y and Z, the kicks on A, B and C.
  *   SELECT       coin, when released, unless another button was pressed
  *                while it was held (SELECT + START opens the settings menu)
  *   START        1 player start; START on the second controller: 2 players
@@ -43,6 +47,13 @@ extern "C" {
 #define CPS_PAD_RIGHT 0x200
 #define CPS_PAD_COIN 0x400   /* a coin key of its own (host: 5) */
 #define CPS_PAD_START2 0x800 /* a 2 player start key (host: 2) */
+#define CPS_PAD_L 0x1000
+#define CPS_PAD_R 0x2000
+#define CPS_PAD_C 0x4000 /* a Mega Drive pad's */
+#define CPS_PAD_Z 0x8000
+/* Not a button: the pad's face buttons are a diamond of four (SNES,
+ * PlayStation, Xbox), not the Mega Drive's two rows of three. */
+#define CPS_PAD_DIAMOND 0x10000
 
 typedef struct
 {

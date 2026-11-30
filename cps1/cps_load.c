@@ -20,7 +20,9 @@
  *
  * All the regions are allocated at once and filled in one pass over the
  * set's files; a file that is not placed as it is (the interleaved ones,
- * ROM_CONTINUE) is inflated into a staging buffer and spread from there.
+ * ROM_CONTINUE) is spread into its region a piece at a time as it is
+ * inflated (romload.c), with no buffer for the whole file: the largest sets
+ * only just fit PSRAM.
  */
 #include "cps_internal.h"
 
@@ -31,9 +33,6 @@ typedef struct
     const cps_set_info_t *s;
     uint8_t *region[CPS_R_COUNT];
     uint32_t size[CPS_R_COUNT];
-    uint8_t *stage;
-    uint32_t stage_size;
-    int staged; /* the file in the staging buffer, or -1 */
     int failed;
 } load_ctx_t;
 
@@ -64,7 +63,6 @@ static uint8_t *dest(void *arg, int i)
     load_ctx_t *c = (load_ctx_t *)arg;
     const cps_romfile_t *f = &c->s->files[i];
     uint8_t *r = c->region[f->region];
-    c->staged = -1;
     if (!r)
         return NULL;
     if (f->offset + span(f) > c->size[f->region] ||
@@ -73,57 +71,44 @@ static uint8_t *dest(void *arg, int i)
         c->failed = 1; /* a table error: the file does not fit the region */
         return NULL;
     }
-    if (direct(f))
-        return r + f->offset;
-    if (f->size > c->stage_size)
-    {
-        c->failed = 1;
-        return NULL;
-    }
-    c->staged = i;
-    return c->stage;
+    return direct(f) ? r + f->offset : CPS_LOAD_STREAM;
 }
 
-/* a staged file into its region */
-static void done(void *arg, int i)
+/* bytes ofs..ofs+n-1 of a file that is not placed as it is, into its region */
+static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
 {
     load_ctx_t *c = (load_ctx_t *)arg;
-    if (c->staged != i)
-        return;
     const cps_romfile_t *f = &c->s->files[i];
-    uint8_t *r = c->region[f->region] + f->offset;
-    const uint8_t *s = c->stage;
-    const uint32_t n = f->size;
+    uint8_t *const base = c->region[f->region];
+    uint8_t *r = base + f->offset;
+    const uint32_t end = ofs + n;
+    s -= ofs; /* s[k]: byte k of the file */
     switch (f->kind)
     {
     case CPS_LD_BYTE: /* with ROM_CONTINUE */
-        memcpy(r, s, f->len1);
-        memcpy(c->region[f->region] + f->cont, s + f->len1, n - f->len1);
+        for (uint32_t k = ofs; k < end; k++)
+            if (k < f->len1)
+                r[k] = s[k];
+            else
+                base[f->cont + (k - f->len1)] = s[k];
         break;
     case CPS_LD_16BYTE:
-        for (uint32_t k = 0; k < n; k++)
+        for (uint32_t k = ofs; k < end; k++)
             r[2 * k] = s[k];
         break;
     case CPS_LD_16WORD_SWAP:
-        for (uint32_t k = 0; k + 1 < n; k += 2)
-        {
-            r[k] = s[k + 1];
-            r[k + 1] = s[k];
-        }
+        for (uint32_t k = ofs; k < end; k++)
+            r[k ^ 1] = s[k];
         break;
     case CPS_LD_64WORD:
-        for (uint32_t k = 0; k + 1 < n; k += 2)
-        {
-            r[4 * k] = s[k];
-            r[4 * k + 1] = s[k + 1];
-        }
+        for (uint32_t k = ofs; k < end; k++)
+            r[4 * (k & ~1u) + (k & 1)] = s[k];
         break;
     case CPS_LD_64BYTE:
-        for (uint32_t k = 0; k < n; k++)
+        for (uint32_t k = ofs; k < end; k++)
             r[8 * k] = s[k];
         break;
     }
-    c->staged = -1;
 }
 
 /* 8 bits of a plane, the leftmost pixel in bit 7, spread to bit 0 of 8
@@ -152,59 +137,72 @@ static void decode_gfx(uint8_t *g, uint32_t size)
     }
 }
 
+static const uint8_t region_part[CPS_R_COUNT] = {
+    [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX, [CPS_R_AUDIO] = CPS_P_AUDIO,
+    [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = 0xff,
+};
+
+uint32_t cps_part_size(cps_set_id_t set, int v, cps_part_t part)
+{
+    const cps_hw_t *hw = &cps_sets[set].hw[v];
+    for (int r = 0; r < CPS_R_COUNT; r++)
+        if (region_part[r] == (uint8_t)part)
+            return hw->region_size[r];
+    return 0;
+}
+
+cps_files_t cps_parts_files(cps_set_id_t set, int v, unsigned part_mask)
+{
+    const cps_set_info_t *s = &cps_sets[set];
+    const cps_files_t all = cps_variant_files(set, v);
+    cps_files_t mk = 0;
+    for (int i = 0; i < s->nfiles; i++)
+        if ((all >> i & 1) && region_part[s->files[i].region] != 0xff &&
+            (part_mask >> region_part[s->files[i].region] & 1))
+            mk |= (cps_files_t)1 << i;
+    return mk;
+}
+
 cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
                      void (*free_fn)(void *), const uint8_t **parts, uint32_t *part_sizes)
+{
+    return cps_load_parts(set, v, io, dir, alloc, free_fn, (1u << CPS_P_COUNT) - 1, parts, part_sizes);
+}
+
+cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
+                           void (*free_fn)(void *), unsigned part_mask, const uint8_t **parts, uint32_t *part_sizes)
 {
     const cps_set_info_t *s = &cps_sets[set];
     const cps_hw_t *hw = &s->hw[v];
     load_ctx_t c;
     memset(&c, 0, sizeof(c));
     c.s = s;
-    c.staged = -1;
     for (int p = 0; p < CPS_P_COUNT; p++)
     {
         parts[p] = NULL;
         part_sizes[p] = 0;
     }
-    const cps_files_t want = cps_variant_files(set, v);
+    const cps_files_t want = cps_parts_files(set, v, part_mask);
     cps_files_t got = 0;
 
-    /* the largest file placed through the staging buffer */
-    for (int i = 0; i < s->nfiles; i++)
-        if ((want >> i & 1) && !direct(&s->files[i]) && s->files[i].size > c.stage_size)
-            c.stage_size = s->files[i].size;
-
-    static const uint8_t region_part[CPS_R_COUNT] = {
-        [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX, [CPS_R_AUDIO] = CPS_P_AUDIO,
-        [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = 0xff,
-    };
     for (int r = 0; r < CPS_R_COUNT; r++)
     {
         c.size[r] = hw->region_size[r];
-        if (!c.size[r] || region_part[r] == 0xff)
+        if (!c.size[r] || region_part[r] == 0xff || !(part_mask >> region_part[r] & 1))
             continue;
         c.region[r] = (uint8_t *)alloc(c.size[r]);
         if (!c.region[r])
             goto fail;
         memset(c.region[r], (hw->erase_ff >> r & 1) ? 0xff : 0x00, c.size[r]);
     }
-    if (c.stage_size)
-    {
-        c.stage = (uint8_t *)alloc(c.stage_size);
-        if (!c.stage)
-            goto fail;
-    }
-
-    got = cps_load_files(set, want, io, dir, dest, done, &c);
-    if (c.stage)
-        free_fn(c.stage);
-    c.stage = NULL;
+    got = cps_load_files(set, want, io, dir, dest, put, NULL, &c);
     if (c.failed)
         goto fail;
     if (got != want)
         goto out;
 
     /* the program: big-endian words to the host's order */
+    if (c.region[CPS_R_MAIN])
     {
         uint8_t *p = c.region[CPS_R_MAIN];
         for (uint32_t k = 0; k + 1 < c.size[CPS_R_MAIN]; k += 2)
@@ -214,7 +212,8 @@ cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *di
             p[k + 1] = t;
         }
     }
-    decode_gfx(c.region[CPS_R_GFX], c.size[CPS_R_GFX]);
+    if (c.region[CPS_R_GFX])
+        decode_gfx(c.region[CPS_R_GFX], c.size[CPS_R_GFX]);
 
     for (int r = 0; r < CPS_R_COUNT; r++)
         if (c.region[r])
@@ -227,8 +226,6 @@ cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *di
 fail:
     got = 0;
 out:
-    if (c.stage)
-        free_fn(c.stage);
     for (int r = 0; r < CPS_R_COUNT; r++)
         if (c.region[r])
             free_fn(c.region[r]);
