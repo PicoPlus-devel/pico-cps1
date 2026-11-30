@@ -2493,7 +2493,7 @@ static void m68k_op_and_8_er_i(void)
 }
 
 
-static void m68k_op_and_16_er_d(void)
+static void CPS_M68K_HOT(m68k_op_and_16_er_d)(void)
 {
 	FLAG_Z = MASK_OUT_ABOVE_16(DX &= (DY | 0xffff0000));
 
@@ -4162,7 +4162,7 @@ static void m68k_op_bvs_8(void)
 }
 
 
-static void m68k_op_bpl_8(void)
+static void CPS_M68K_HOT(m68k_op_bpl_8)(void)
 {
 	if(COND_PL())
 	{
@@ -4186,7 +4186,7 @@ static void CPS_M68K_HOT(m68k_op_bmi_8)(void)
 }
 
 
-static void m68k_op_bge_8(void)
+static void CPS_M68K_HOT(m68k_op_bge_8)(void)
 {
 	if(COND_GE())
 	{
@@ -4222,7 +4222,7 @@ static void m68k_op_bgt_8(void)
 }
 
 
-static void m68k_op_ble_8(void)
+static void CPS_M68K_HOT(m68k_op_ble_8)(void)
 {
 	if(COND_LE())
 	{
@@ -18576,7 +18576,7 @@ static void m68k_op_move_16_d_a(void)
 }
 
 
-static void m68k_op_move_16_d_ai(void)
+static void CPS_M68K_HOT(m68k_op_move_16_d_ai)(void)
 {
 	uint res = OPER_AY_AI_16();
 	uint* r_dst = &DX;
@@ -28444,7 +28444,7 @@ static void m68k_op_rol_8_s(void)
 }
 
 
-static void m68k_op_rol_16_s(void)
+static void CPS_M68K_HOT(m68k_op_rol_16_s)(void)
 {
 	uint* r_dst = &DY;
 	uint shift = (((REG_IR >> 9) - 1) & 7) + 1;
@@ -33808,7 +33808,7 @@ static void CPS_M68K_HOT(m68k_op_tst_8_d)(void)
 }
 
 
-static void m68k_op_tst_8_ai(void)
+static void CPS_M68K_HOT(m68k_op_tst_8_ai)(void)
 {
 	uint res = OPER_AY_AI_8();
 
@@ -34107,7 +34107,7 @@ static void m68k_op_tst_16_i(void)
 }
 
 
-static void m68k_op_tst_32_d(void)
+static void CPS_M68K_HOT(m68k_op_tst_32_d)(void)
 {
 	uint res = DY;
 

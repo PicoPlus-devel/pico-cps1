@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define CPS_M68K_NHANDLERS 1968
-#define CPS_M68K_NHOT 110
+#define CPS_M68K_NHOT 118
 extern void (*cps_m68k_fn[CPS_M68K_NHANDLERS])(void);
 extern uint8_t cps_m68k_cyc[CPS_M68K_NHANDLERS];
 extern const uint16_t cps_m68k_index[0x10000];

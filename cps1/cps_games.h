@@ -28,6 +28,8 @@ typedef enum
     CPS_SET_SF2,
     CPS_SET_SF2CE,
     CPS_SET_SF2HF,
+    CPS_SET_MEGAMAN,
+    CPS_SET_SFZCH,
     CPS_SET_COUNT
 } cps_set_id_t;
 
@@ -54,6 +56,8 @@ typedef enum
     root "/VARTH" "|" \
     root "/SF2" "|" \
     root "/SF2CE" "|" \
-    root "/SF2HF"
+    root "/SF2HF" "|" \
+    root "/MEGAMAN" "|" \
+    root "/SFZCH"
 
 #endif

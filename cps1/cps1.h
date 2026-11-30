@@ -216,6 +216,8 @@ typedef struct
 /* The game's controls: how the pads become the cabinet's. */
 #define CPS_CTRL_4WAY 0x01 /* a 4-way joystick: no diagonals */
 #define CPS_CTRL_DIAL 0x02 /* a rotary dial (Forgotten Worlds) */
+#define CPS_CTRL_CHANGER 0x04 /* the CPS Changer: button 4 on IN1, 5 and 6 on IN0 (Street Fighter Zero) */
+#define CPS_CTRL_3B 0x08      /* button 3 is played (Mega Man: the weapon), on the shoulder buttons */
 
 /* A version's DIP switches: the rows a menu offers, MAME's defaults. */
 typedef struct
@@ -312,6 +314,15 @@ cps_files_t cps_load(cps_set_id_t set, int v, const cps_io_t *io, const char *di
  * Complete when the returned mask holds cps_parts_files(). */
 cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, void *(*alloc)(uint32_t),
                            void (*free_fn)(void *), unsigned part_mask, const uint8_t **parts, uint32_t *part_sizes);
+
+/* A part built a window at a time, for a part larger than PSRAM (its copy in
+ * flash): bytes ofs..ofs+size-1 of the program or the graphics, as
+ * cps_load_parts() makes them, into buf, from the files that start in the
+ * window. Fails (0) if a file of the window reaches past it or cannot be read:
+ * windows at the region's 2 MB steps suit the large sets. */
+cps_files_t cps_window_files(cps_set_id_t set, int v, cps_part_t part, uint32_t ofs, uint32_t size);
+int cps_load_window(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, cps_part_t part, uint32_t ofs,
+                    uint32_t size, uint8_t *buf);
 /* The files of variant v that the parts in part_mask are built from, and a
  * part's size. */
 cps_files_t cps_parts_files(cps_set_id_t set, int v, unsigned part_mask);

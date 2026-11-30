@@ -1288,11 +1288,17 @@ static void CPS_HOT(render_band)(uint16_t *fb, int stride, int y0, int n, int wx
         begin_step(l, mark);
         if (l == 2 && rowscroll)
         {
-            /* each line its own X */
-            for (int r = 0; r < n; r++)
+            /* each line its own X: the lines with the same one listed
+             * together (Mega Man and Street Fighter Zero keep row scroll on
+             * with one X a band) */
+            for (int r = 0; r < n;)
             {
-                const int32_t sx = layers[2].scrollx + other[(y0 + r + CPS_PIC_TOP + other_offs) & 0x3ff];
-                list_layer(2, y0 + r, 1, sx, mark, r, wx0, wx1);
+                const uint16_t x = other[(y0 + r + CPS_PIC_TOP + other_offs) & 0x3ff];
+                int k = r + 1;
+                while (k < n && other[(y0 + k + CPS_PIC_TOP + other_offs) & 0x3ff] == x)
+                    k++;
+                list_layer(2, y0 + r, k - r, layers[2].scrollx + x, mark, r, wx0, wx1);
+                r = k;
             }
         }
         else

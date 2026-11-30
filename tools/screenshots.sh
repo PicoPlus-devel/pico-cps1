@@ -51,6 +51,13 @@ for gf in sf2:3300 sf2ce:3300 sf2hf:3300; do
     --play 2800 > /dev/null 2>&1
   shot "$g" "$f" "$g"
 done
+# Mega Man in the stage of the whale; Street Fighter Zero, a CPS Changer game,
+# has no coins: started, a fighter picked (button 1)
+./hosttest/cps_host "$ROMROOT" megaman 3726 25 "$OUT/megaman" --coin 1500 --start 1600 --keys 1700:10 --play 1800 \
+  > /dev/null 2>&1
+shot megaman 3725 megaman
+./hosttest/cps_host "$ROMROOT" sfzch 3501 100 "$OUT/sfzch" --start 1500 --keys 1600:10 --play 1700 > /dev/null 2>&1
+shot sfzch 3500 sfzch
 # the vertical games, upright
 for gf in 1941:3300 mercs:2850 varth:3000; do
   g=${gf%%:*}

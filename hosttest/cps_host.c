@@ -44,9 +44,9 @@
  *                  F (outdir/ram_F_*.bin)
  *   --dswa N       the DIP switches of DSWA, instead of the variant's default
  *   --dswb N, --dswc N  the same for DSWB and DSWC (N in decimal or 0x hex)
- *   --flash-part P build part P (0 the program, 1 the graphics) alone first
- *                  and copy it away, then the others, as the board does for
- *                  a set too large for PSRAM
+ *   --flash-part P build part P (0 the program, 1 the graphics) alone first,
+ *                  2 MB at a time, and copy it away, then the others, as the
+ *                  board does for a set too large for PSRAM (into flash)
  *   --view V       draw the picture turned, as the board does for a vertical
  *                  game: upright (224x384 frames) or flip (turned 180
  *                  degrees); without it the raster as it is
@@ -634,17 +634,25 @@ int main(int argc, char **argv)
     {
         /* as the board does for a set too large for PSRAM: one part built
          * alone and copied away (into flash there), then the others */
-        const uint8_t *fp[CPS_P_COUNT];
-        uint32_t fs[CPS_P_COUNT];
         const unsigned one = 1u << flash_part, rest = ((1u << CPS_P_COUNT) - 1) & ~one;
-        got = cps_load_parts((cps_set_id_t)set, variant, &io, dir, host_alloc, free, one, fp, fs);
-        uint8_t *copy = malloc(fs[flash_part] ? fs[flash_part] : 1);
-        memcpy(copy, fp[flash_part], fs[flash_part]);
-        free((void *)fp[flash_part]);
+        const uint32_t size = cps_part_size((cps_set_id_t)set, variant, (cps_part_t)flash_part);
+        const uint32_t WIN = 0x200000; /* main.cpp's window */
+        uint8_t *copy = malloc(size ? size : 1);
+        got = 0;
+        for (uint32_t w = 0; w < size; w += WIN)
+        {
+            const uint32_t n = size - w < WIN ? size - w : WIN;
+            if (!cps_load_window((cps_set_id_t)set, variant, &io, dir, (cps_part_t)flash_part, w, n, copy + w))
+            {
+                printf("part %d: window at 0x%x failed\n", flash_part, w);
+                return 2;
+            }
+            got |= cps_window_files((cps_set_id_t)set, variant, (cps_part_t)flash_part, w, n);
+        }
         got |= cps_load_parts((cps_set_id_t)set, variant, &io, dir, host_alloc, free, rest, parts, part_sizes);
         parts[flash_part] = copy;
-        part_sizes[flash_part] = fs[flash_part];
-        printf("part %d built alone: %u KB\n", flash_part, fs[flash_part] / 1024);
+        part_sizes[flash_part] = size;
+        printf("part %d built alone, %u KB windows: %u KB\n", flash_part, WIN / 1024, size / 1024);
     }
     else
         got = cps_load((cps_set_id_t)set, variant, &io, dir, host_alloc, free, parts, part_sizes);

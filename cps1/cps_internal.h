@@ -121,6 +121,7 @@ typedef struct
     uint32_t inputs;
     uint8_t dial_on;                 /* the set has the dials' uPD4701 */
     uint8_t six_buttons;             /* the CPS-B's extra port has buttons 4-6 */
+    uint8_t changer;                 /* the CPS Changer: buttons 4-6 on IN1 and IN0 */
     uint16_t dial[2], dial_start[2]; /* its counters, and where they were reset */
     uint32_t frame;
 

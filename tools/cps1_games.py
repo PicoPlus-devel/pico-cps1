@@ -56,4 +56,20 @@ GAMES = [
       ("sf2cejb", "Japan 920513"), ("sf2cejc", "Japan 920803")]),
     ("sf2hf", "Street Fighter II': Hyper Fighting",
      [("sf2hf", "World 921209"), ("sf2hfu", "USA 921209"), ("sf2hfj", "Japan 921209")]),
+    # wave 6: 8 MB of graphics each
+    ("megaman", "Mega Man: The Power Battle",
+     [("megaman", "USA 951006"), ("megamana", "Asia 951006"), ("rockmanj", "Japan 950922")]),
+    ("sfzch", "Street Fighter Zero",
+     [("sfzch", "CPS Changer, Japan 951020"), ("sfach", "CPS Changer, USA 950727"),
+      ("sfzbch", "CPS Changer, Brazil 950727")]),
 ]
+
+# Controls the generator cannot read from MAME's input ports: a third button
+# the game plays (cps1.cpp's generic port has three for every game, most play
+# two), and the CPS Changer's six buttons, 1-4 on IN1 and 5-6 on IN0 (in
+# place of the coins), where the arcade boards have their extra buttons on a
+# CPS-B port.
+CONTROLS = {
+    "megaman": (3, ["CPS_CTRL_3B"]),  # button 3 changes the weapon
+    "sfzch": (6, ["CPS_CTRL_CHANGER"]),
+}

@@ -1,7 +1,8 @@
 # The 68000 opcode handlers kept in SRAM on the board: the 110 the games run
 # most, from the host harness's --profile of scripted play (from frame 2650)
 # in each of the 15 games of waves 1 and 2, every game weighted alike: 88-96%
-# of each game's instructions (tools/m68k_dispatch.py --hot).
+# of each game's instructions (tools/m68k_dispatch.py --hot); 8 more at the
+# end for wave 6.
 m68k_op_lea_32_di
 m68k_op_dbf_16
 m68k_op_tst_8_di
@@ -112,3 +113,14 @@ m68k_op_cmp_16_d
 m68k_op_or_16_er_d
 m68k_op_tst_8_d
 m68k_op_move_8_d_al
+# wave 6: Mega Man's palette fade (the loop at 0x35b4: 38% of its
+# instructions were outside SRAM), and the most run of Mega Man's and Street
+# Fighter Zero's play that were not in the list
+m68k_op_rol_16_s
+m68k_op_and_16_er_d
+m68k_op_bge_8
+m68k_op_ble_8
+m68k_op_move_16_d_ai
+m68k_op_tst_8_ai
+m68k_op_bpl_8
+m68k_op_tst_32_d

@@ -127,13 +127,33 @@ static void CPS_HOT(add_event)(uint8_t kind, uint8_t value)
 /* 0x800000: the players, active low, P1 in the low byte */
 static uint16_t CPS_HOT(in1)(void)
 {
-    return (uint16_t)~(m.inputs & 0xffff);
+    uint32_t v = m.inputs & 0xffff;
+    if (m.changer)
+    {
+        /* the CPS Changer's button 4 is the players' fourth bit */
+        if (m.inputs & CPS_IN_X4)
+            v |= CPS_IN_B4;
+        if (m.inputs & CPS_IN_X_P2(CPS_IN_X4))
+            v |= CPS_IN_P2(CPS_IN_B4);
+    }
+    return (uint16_t)~v;
 }
 
 /* 0x800018's high byte: coins, service, starts, active low */
 static uint8_t CPS_HOT(in0)(void)
 {
     unsigned v = 0xff;
+    if (m.changer)
+    {
+        /* MAME's sfzch port: buttons 5 and 6 and the pads' select buttons
+         * where the arcade boards have coins and service (coin = select) */
+        static const uint32_t bit[8] = {CPS_IN_X5,    CPS_IN_X_P2(CPS_IN_X5), CPS_IN_COIN1, CPS_IN_COIN2,
+                                        CPS_IN_START1, CPS_IN_START2,         CPS_IN_X6,    CPS_IN_X_P2(CPS_IN_X6)};
+        for (int i = 0; i < 8; i++)
+            if (m.inputs & bit[i])
+                v &= ~(1u << i);
+        return (uint8_t)v;
+    }
     if (m.inputs & CPS_IN_COIN1)
         v &= ~0x01u;
     if (m.inputs & CPS_IN_COIN2)
@@ -427,6 +447,8 @@ static const hot_pages_t hot_pages[CPS_SET_COUNT] = {
     [CPS_SET_SF2] = {8, {127, 0, 2, 9, 1, 16, 50, 126}},
     [CPS_SET_SF2CE] = {8, {0, 9, 20, 1, 55, 3, 2, 59}},
     [CPS_SET_SF2HF] = {8, {46, 81, 4, 29, 28, 6, 80, 2}},
+    [CPS_SET_MEGAMAN] = {8, {3, 0, 17, 30, 1, 29, 13, 14}},
+    [CPS_SET_SFZCH] = {8, {16, 1, 19, 26, 0, 20, 25, 27}},
 };
 
 _Static_assert(CPS_RESERVED_BYTES == CPS_GFXRAM_BYTES + CPS_EMPTY_BYTES + CPS_STARS_BYTES, "cps1.h");
@@ -458,6 +480,7 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
     m.cpsb = m.hw->cpsb;
     m.dial_on = (cps_sets[set].controls & CPS_CTRL_DIAL) != 0;
     m.six_buttons = cps_sets[set].buttons >= 5 && m.hw->in2_addr; /* not the quiz games: button 4 on IN1 */
+    m.changer = (cps_sets[set].controls & CPS_CTRL_CHANGER) != 0;
     /* 512 pixels of the 8 MHz pixel clock a line */
     m.line_cycles = m.hw->clock / 12500u;
     m.frame_cycles = m.line_cycles * CPS_LINES;

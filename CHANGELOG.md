@@ -1,6 +1,6 @@
 # pico-cps1
 
-An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. It runs 21 CPS1 games, from Ghouls'n Ghosts to Street Fighter II': Hyper Fighting.
+An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. It runs 23 CPS1 games, from Ghouls'n Ghosts to Mega Man: The Power Battle and Street Fighter Zero.
 
 # General Info
 
@@ -15,12 +15,12 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 
 ## v0.1
 
-- First release, with 21 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition* and *Street Fighter II': Hyper Fighting*.
+- First release, with 23 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition*, *Street Fighter II': Hyper Fighting*, *Mega Man: The Power Battle* and *Street Fighter Zero* (CPS Changer).
 - One binary for all games: the games found on the SD card are shown in a carousel with the title screen of each game, and the game played last starts after ten seconds. In pico-bootLoader's attract mode the carousel runs on to the game that is about to start.
 - The full 384-pixel-wide picture of the arcade board, stretched to the width of the screen.
 - The vertical games (*1941*, *Mercs*, *Varth*) are shown upright. *Tate mode* in the settings menu shows them for a monitor turned on its side.
-- Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire. The Street Fighter II games have six buttons, laid out as on the SNES (punches on Y, X and L, kicks on B, A and R), or on the two rows of a Mega Drive pad with six buttons.
-- *Street Fighter II': Champion Edition* and *Hyper Fighting* are too large for PSRAM alone: their program is copied into the board's flash memory when the game is started for the first time, which takes about 8 seconds, after which the board restarts.
+- Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire. The Street Fighter games have six buttons, laid out as on the SNES (punches on Y, X and L, kicks on B, A and R), or on the two rows of a Mega Drive pad with six buttons. In *Mega Man* the shoulder buttons change the weapon.
+- *Street Fighter II': Champion Edition*, *Hyper Fighting*, *Mega Man* and *Street Fighter Zero* are too large for PSRAM alone: part of their data is copied into the board's flash memory when the game is started for the first time, which takes about 8 seconds for the Street Fighter II games and about 45 seconds for the others, after which the board restarts. *Mega Man* and *Street Fighter Zero* need a board with 16 MB of flash.
 - When a stage is set up, and in the busiest parts of the vertical games, every other picture can be drawn, so the game and its sound keep their full speed.
 - The DIP switches of each game can be changed in the settings menu. Saving a change restarts the game.
 - The games also run from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), including its attract mode.

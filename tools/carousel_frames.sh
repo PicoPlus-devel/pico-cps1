@@ -49,5 +49,7 @@ shot varth 1250 --view upright
 shot sf2 2000
 shot sf2ce 2000
 shot sf2hf 2000
+shot megaman 2200
+shot sfzch 2000
 
 python3 pico_shared/tools/mkcarousel.py tools/carousel.txt "$out" .

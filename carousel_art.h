@@ -49,12 +49,16 @@ extern const uint16_t carousel_sf2ce_555[];
 extern const uint16_t carousel_sf2ce_444[];
 extern const uint16_t carousel_sf2hf_555[];
 extern const uint16_t carousel_sf2hf_444[];
+extern const uint16_t carousel_megaman_555[];
+extern const uint16_t carousel_megaman_444[];
+extern const uint16_t carousel_sfzch_555[];
+extern const uint16_t carousel_sfzch_444[];
 #ifdef __cplusplus
 }
 #endif
 
 // The pictures in the order of the spec, the port's set table: CAROUSEL_ART_TABLE(CAROUSEL_PIC)
-#define CAROUSEL_ART_TABLE(P) P(ghouls), P(strider), P(forgottn), P(dynwar), P(willow), P(unsquad), P(ffight), P(msword), P(mtwins), P(nemo), P(cawing), P(g3wonders), P(kod), P(captcomm), P(knights), P(g1941), P(mercs), P(varth), P(sf2), P(sf2ce), P(sf2hf)
-#define CAROUSEL_ART_COUNT 21
+#define CAROUSEL_ART_TABLE(P) P(ghouls), P(strider), P(forgottn), P(dynwar), P(willow), P(unsquad), P(ffight), P(msword), P(mtwins), P(nemo), P(cawing), P(g3wonders), P(kod), P(captcomm), P(knights), P(g1941), P(mercs), P(varth), P(sf2), P(sf2ce), P(sf2hf), P(megaman), P(sfzch)
+#define CAROUSEL_ART_COUNT 23
 
 #endif

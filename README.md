@@ -1,6 +1,6 @@
 # pico-cps1
 
-**pico-cps1** is an emulator of Capcom's CP System arcade board (CPS1, 1988-1995) for RP2350-based microcontroller boards with PSRAM, with video and audio over HDMI. It runs 21 games of the board, from **Ghouls'n Ghosts** (Daimakaimura, 1988) to **Street Fighter II': Hyper Fighting** (1992), each in its MAME versions, the vertical shooters among them shown upright; see [Game data](#game-data). The rest of the CPS1 library is planned. One binary holds all games: the board offers those found on the SD card in a carousel. It emulates the board: the 68000 main CPU at 10 or 12 MHz, the CPS-A and CPS-B custom chips with their three scrolling tile layers, 256 sprites in blocks of 16x16 tiles, the layer priorities and the palette with its brightness, and the sound board, a Z80 with a Yamaha YM2151 and an OKI MSM6295. The emulation is based on the cps1 driver of [MAME](https://www.mamedev.org/), the 68000 core [Musashi](https://github.com/kstenerud/Musashi), and MAME's Z80, YM2151 and MSM6295 emulations.
+**pico-cps1** is an emulator of Capcom's CP System arcade board (CPS1, 1988-1995) for RP2350-based microcontroller boards with PSRAM, with video and audio over HDMI. It runs 23 games of the board, from **Ghouls'n Ghosts** (Daimakaimura, 1988) to **Mega Man: The Power Battle** and **Street Fighter Zero** (1995), each in its MAME versions, the vertical shooters among them shown upright; see [Game data](#game-data). The rest of the CPS1 library is planned. One binary holds all games: the board offers those found on the SD card in a carousel. It emulates the board: the 68000 main CPU at 10 or 12 MHz, the CPS-A and CPS-B custom chips with their three scrolling tile layers, 256 sprites in blocks of 16x16 tiles, the layer priorities and the palette with its brightness, and the sound board, a Z80 with a Yamaha YM2151 and an OKI MSM6295. The emulation is based on the cps1 driver of [MAME](https://www.mamedev.org/), the 68000 core [Musashi](https://github.com/kstenerud/Musashi), and MAME's Z80, YM2151 and MSM6295 emulations.
 
 It runs on the [Adafruit Fruit Jam](https://www.adafruit.com/product/6200), the [Pimoroni Pico Plus 2](https://shop.pimoroni.com/products/pimoroni-pico-plus-2?variant=42092668289107) with the Adafruit DVI breakout, the [Murmulator M2](https://murmulator.ru), the [Adafruit Feather RP2350 with HSTX Port](https://www.adafruit.com/product/6130) with PSRAM, the [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroPython/PICO/RP2040-PICO-PC/) with a Pimoroni Pico Plus 2, the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3), and the [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) with PSRAM; see [Supported hardware](#supported-hardware).
 
@@ -96,6 +96,13 @@ The games as the emulator draws them. The pictures were captured with the [host 
 
 <table>
   <tr>
+    <td><img width="320" alt="Mega Man: The Power Battle: Mega Man against Ice Man" src="docs/screenshots/megaman.png" /></td>
+    <td><img width="320" alt="Street Fighter Zero: Ryu against Nash" src="docs/screenshots/sfzch.png" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
     <td><img width="187" alt="1941: Counter Attack: the P-38 over the sea, upright" src="docs/screenshots/1941.png" /></td>
     <td><img width="187" alt="Mercs: the mercenary on the beach of the first stage, upright" src="docs/screenshots/mercs.png" /></td>
     <td><img width="187" alt="Varth: the fighter over the ruined city, upright" src="docs/screenshots/varth.png" /></td>
@@ -107,12 +114,12 @@ The games as the emulator draws them. The pictures were captured with the [host 
 ## Status and limitations
 
 > [!NOTE]
-> This is work in progress. The games run with sound on the Adafruit Fruit Jam; the other boards need more testing. The rest of the CPS1 library is planned: the quiz games and Pang! 3, Mega Man and the games with the QSound board.
+> This is work in progress. The games run with sound on the Adafruit Fruit Jam; the other boards need more testing. The rest of the CPS1 library is planned: the quiz games and Pang! 3, and the games with the QSound board.
 
 Worth knowing before you start:
 
 - **PSRAM is required, 8 MB.** A game's data, between 3.3 and 7.4 MB, is built in PSRAM each time it starts, next to the board's 192 KB of graphics RAM. A board without PSRAM shows a screen that says so.
-- **Street Fighter II': Champion Edition and Hyper Fighting use the board's flash memory.** Their data, 7.9 MB, does not fit PSRAM: their program, 1.5 MB, is copied into flash, after the emulator itself, and read from there. The copy is made when the game is started and the flash does not hold it yet, that is the first time and after another of the two games or another version was played; it takes about 8 seconds and shows a progress screen, after which the board restarts and starts the game. This needs a board with at least 4 MB of flash.
+- **Four games use the board's flash memory.** Their data does not fit PSRAM, so part of it is copied into flash, after the emulator itself, and read from there: the program of Street Fighter II': Champion Edition and Hyper Fighting (1.5 MB of 7.9 MB), and the graphics of Mega Man: The Power Battle and Street Fighter Zero (8 MB of 9.8 and 10.3 MB). The copy is made when the game is started and the flash does not hold it yet, that is the first time and after another version or the other game of its pair was played. A program and a set of graphics are kept in separate places, so the Street Fighter II games and the other two do not replace each other's copy. The copy shows a progress screen and takes about 8 seconds for a program and about 45 seconds for a set of graphics; then the board restarts and starts the game. The Street Fighter II games need a board with at least 4 MB of flash, Mega Man and Street Fighter Zero one with 16 MB.
 - **The picture is 384 x 224 pixels**, wider than the 320 x 240 picture of the other emulators of this family. It is stretched to the full width of the 640 x 480 HDMI output, every three pixels shown as five, and each line is shown twice, with a black border of 16 lines above and below. The menus keep the 320 x 240 picture.
 - **The vertical games are shown upright.** 1941, Mercs and Varth were played on a monitor turned on its side; their picture is shown upright, 224 x 384 pixels, in the middle of the display: every three pixels across shown as five and the 384 rows scaled to the 480 lines, which keeps the shape of the arcade picture. *Tate mode* in the settings menu shows it for a monitor turned on its side instead: *Bottom left* for a monitor turned clockwise, *Bottom right* for one turned counterclockwise, both at the full size of the display.
 - **The games run at 60 Hz**, the refresh rate of the HDMI output, one frame of the arcade board per frame of the display. The arcade board runs at 59.64 Hz, so the games run about 0.6% faster than in the arcade. The sound chips keep their pitch.
@@ -128,7 +135,7 @@ Worth knowing before you start:
 
 ## Game data
 
-Twenty-one MAME sets are supported, each in the versions listed:
+Twenty-three MAME sets are supported, each in the versions listed:
 
 | Game | MAME set | SD card folder |
 | --- | --- | --- |
@@ -153,8 +160,10 @@ Twenty-one MAME sets are supported, each in the versions listed:
 | Street Fighter II: The World Warrior | `sf2` (World 910522), or its clones `sf2um` (USA 920312), `sf2ub` (USA 910214), `sf2j` (Japan 911210) and `sf2jl` (Japan 920312) | `/roms/arcade/SF2` |
 | Street Fighter II': Champion Edition | `sf2ce` (World 920513), or its clones `sf2ceea` (World 920313), `sf2ceub` (USA 920513), `sf2ceuc` (USA 920803), `sf2cejb` (Japan 920513) and `sf2cejc` (Japan 920803) | `/roms/arcade/SF2CE` |
 | Street Fighter II': Hyper Fighting | `sf2hf` (World 921209), or its clones `sf2hfu` (USA 921209) and `sf2hfj` (Street Fighter II' Turbo, Japan 921209) | `/roms/arcade/SF2HF` |
+| Mega Man: The Power Battle | `megaman` (USA 951006), or its clones `megamana` (Asia 951006) and `rockmanj` (Rockman: The Power Battle, Japan 950922) | `/roms/arcade/MEGAMAN` |
+| Street Fighter Zero | `sfzch` (CPS Changer, Japan 951020), or its clones `sfach` (Street Fighter Alpha: Warriors' Dreams, CPS Changer, USA 950727) and `sfzbch` (CPS Changer, Brazil 950727) | `/roms/arcade/SFZCH` |
 
-The first complete version of a game is used, in the order of the table. The versions differ in their program ROMs; some are laid out on other ROM boards, and the Japanese ones show their Japanese titles (Daimakaimura, Lost Worlds, Area 88, Chiki Chiki Boys, Wonder 3, Senjou no Ookami II). The Japan resale versions, and all versions of Varth, Street Fighter II': Champion Edition and Hyper Fighting, run on a later board with a 12 MHz 68000. Bootlegs and hacks are not supported. MAME's merged zips take between 2.7 MB (`unsquad.zip`, `nemo.zip`) and 46 MB (`sf2ce.zip`, which also holds many bootlegs) on the card.
+The first complete version of a game is used, in the order of the table. The versions differ in their program ROMs; some are laid out on other ROM boards, and the Japanese ones show their Japanese titles (Daimakaimura, Lost Worlds, Area 88, Chiki Chiki Boys, Wonder 3, Senjou no Ookami II, Rockman). The Japan resale versions, and all versions of Varth, Street Fighter II': Champion Edition and Hyper Fighting, Mega Man and Street Fighter Zero, run on a later board with a 12 MHz 68000. Street Fighter Zero is the version for the CPS Changer, Capcom's home system built on the CPS1 board; it has no coin slots, and a game is started with START. Bootlegs and hacks are not supported. MAME's merged zips take between 2.7 MB (`unsquad.zip`, `nemo.zip`) and 46 MB (`sf2ce.zip`, which also holds many bootlegs) on the card.
 
 Copy the set to its folder in either form:
 
@@ -251,9 +260,9 @@ The games use a joystick and two buttons for each player: button 1 is the attack
 | Frame rate display on/off | Start + A | Menu + B | Options + Circle | S + X |
 | Settings menu | Select + Start | View + Menu | Share + Options | A + S |
 
-**The Street Fighter II games** have six buttons, three punches and three kicks. They are laid out by position as on the SNES version: the punches on the left and top face buttons and the left shoulder button, the kicks on the bottom and right face buttons and the right shoulder button. A Mega Drive pad with six buttons has the punches on its upper row (X, Y, Z) and the kicks on its lower row (A, B, C).
+**The Street Fighter II games and Street Fighter Zero** have six buttons, three punches and three kicks. They are laid out by position as on the SNES version: the punches on the left and top face buttons and the left shoulder button, the kicks on the bottom and right face buttons and the right shoulder button. A Mega Drive pad with six buttons has the punches on its upper row (X, Y, Z) and the kicks on its lower row (A, B, C).
 
-| Street Fighter II | SNES / Wii Classic | Xbox pad | PlayStation pad | Mega Drive 6-button | Keyboard |
+| Street Fighter | SNES / Wii Classic | Xbox pad | PlayStation pad | Mega Drive 6-button | Keyboard |
 | --- | --- | --- | --- | --- | --- |
 | Jab punch | Y | X | Square | X | V |
 | Strong punch | X | Y | Triangle | Y | C |
@@ -261,6 +270,8 @@ The games use a joystick and two buttons for each player: button 1 is the attack
 | Short kick | B | A | Cross | A | Z |
 | Forward kick | A | B | Circle | B | X |
 | Roundhouse kick | R | RB | R1 or R2 | C | W |
+
+**Mega Man: The Power Battle** has a third button, which changes Mega Man's weapon: the shoulder buttons (L or R, LB or RB, L1/L2 or R1/R2), C on a Mega Drive pad, Q or W on the keyboard. Buttons 1 and 2 shoot and jump.
 
 **Forgotten Worlds** has a rotary dial on its joystick that turns the soldier's aim, and one fire button. On a controller the left face button (Y) turns the aim counterclockwise and the right one (A) clockwise, while held; the bottom and top face buttons (B, X) fire. This is the layout of the Mega Drive version, where the outer buttons turn and the middle one fires. On the keyboard, V turns counterclockwise and X clockwise; Z and C fire. The game fires while the button is held, so rapid fire does not apply.
 

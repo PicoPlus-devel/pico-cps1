@@ -81,6 +81,10 @@ static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int
         in |= CPS_IN_B1;
     if (buttons >= 2 && (pad & (CPS_PAD_B | CPS_PAD_X)))
         in |= CPS_IN_B2;
+    /* a third button: the shoulder buttons (as Mega Man X's weapon change
+     * on the SNES), a Mega Drive pad's C (and Z) */
+    if ((controls & CPS_CTRL_3B) && (pad & (CPS_PAD_L | CPS_PAD_R | CPS_PAD_C | CPS_PAD_Z)))
+        in |= CPS_IN_B3;
     return in;
 }
 

@@ -813,20 +813,24 @@ static void freePsramParts()
 }
 
 // ---------------------------------------------------------------------------
-// The flash part: a set whose data does not fit PSRAM (Street Fighter II':
-// 8.2 MB) has one part, its program or else its graphics, built alone in
-// PSRAM and copied into flash, where the machine reads it through the XIP
-// cache (and the band fetch's stream). A header in the first sector names
-// the set, its version, the part, its source files and the data's CRC: the
-// copy is made again only when another set or version is started, or when
+// The flash parts: a set whose data does not fit PSRAM (Street Fighter II':
+// 8.2 MB, Mega Man: 10 MB) has one part, its program or else its graphics,
+// built in PSRAM a 2 MB window at a time and copied into flash, where the
+// machine reads it through the XIP cache (and the band fetch's stream). A
+// program and a set of graphics have a slot each, so that the sets taking
+// their program from flash and those taking their graphics from flash do
+// not copy each other's away. A header in a slot's first sector names the
+// set, its version, the part, its source files and the data's CRC: the copy
+// is made again only when another set or version is started, or when
 // something else was written there (pico-bootLoader flashing a larger
 // application, an emulator's ROM in flash).
 //
 // The flash after the program and its settings sector, as pico_shared places
 // a ROM in flash on a board without PSRAM, to the end of the chip (up to the
-// 16 MB XIP reaches). It is written while the machine is stopped: core1 then
-// runs only the display's interrupt and the sound board's idle check, from
-// SRAM (pico_shared's flash progress screen relies on the same).
+// 16 MB XIP reaches): the program's slot first (2 MB), then the graphics'.
+// It is written while the machine is stopped: core1 then runs only the
+// display's interrupt and the sound board's idle check, from SRAM
+// (pico_shared's flash progress screen relies on the same).
 // ---------------------------------------------------------------------------
 #define FLASH_PART_MAGIC 0x31535043u // "CPS1"
 #define FLASH_PART_LAYOUT 1u         // the parts' format (cps_load.c); a change invalidates every copy
@@ -842,8 +846,15 @@ struct FlashPartHeader
     uint32_t crcData;  // the data as written
 };
 
-static uintptr_t flashPartBase = 0; // the header's XIP address, or 0: no room
-static uint32_t flashPartRoom = 0;  // the bytes for data after the header
+#define FLASH_PART_WINDOW 0x200000u    // the bytes built in PSRAM at a time (cps_load_window())
+#define FLASH_SLOT_MAIN_ROOM 0x200000u // the program's slot: the largest program
+
+struct FlashSlot
+{
+    uintptr_t base; // the header's XIP address, or 0: no room
+    uint32_t room;  // the bytes for data after the header
+};
+static FlashSlot flashSlot[CPS_P_COUNT]; // the program's and the graphics' (CPS_P_MAIN, CPS_P_GFX)
 
 static void openFlashPart()
 {
@@ -853,11 +864,20 @@ static void openFlashPart()
     uintptr_t end = XIP_BASE + (chip > 16u * 1024 * 1024 ? 16u * 1024 * 1024 : chip);
     if (end > XIP_BASE + FLASH_RESERVED_TOP)
         end -= FLASH_RESERVED_TOP;
-    if (end <= start + FLASH_PART_HEADER)
-        return;
-    flashPartBase = start;
-    flashPartRoom = (uint32_t)(end - start - FLASH_PART_HEADER) & ~0xfffu;
-    printf("Flash part: %lu KB at 0x%08lx\n", (unsigned long)(flashPartRoom / 1024), (unsigned long)start);
+    const int order[2] = {CPS_P_MAIN, CPS_P_GFX};
+    for (int k = 0; k < 2; k++)
+    {
+        if (end <= start + FLASH_PART_HEADER)
+            return;
+        FlashSlot &sl = flashSlot[order[k]];
+        sl.base = start;
+        sl.room = (uint32_t)(end - start - FLASH_PART_HEADER) & ~0xfffu;
+        if (order[k] == CPS_P_MAIN && sl.room > FLASH_SLOT_MAIN_ROOM)
+            sl.room = FLASH_SLOT_MAIN_ROOM;
+        printf("Flash slot for the %s: %lu KB at 0x%08lx\n", order[k] == CPS_P_MAIN ? "program" : "graphics",
+               (unsigned long)(sl.room / 1024), (unsigned long)start);
+        start = (start + FLASH_PART_HEADER + sl.room + 0xffff) & ~(uintptr_t)0xffff;
+    }
 }
 
 static uint32_t partFilesCrc(int set, int v, int part)
@@ -886,14 +906,15 @@ static void flashPartHeaderFor(FlashPartHeader *h, int set, int v, int part)
 // Whether flash holds the part, whole.
 static bool flashPartValid(int set, int v, int part)
 {
-    if (!flashPartBase)
+    const FlashSlot &sl = flashSlot[part];
+    if (!sl.base)
         return false;
     FlashPartHeader want;
     flashPartHeaderFor(&want, set, v, part);
-    const FlashPartHeader *have = (const FlashPartHeader *)flashPartBase;
+    const FlashPartHeader *have = (const FlashPartHeader *)sl.base;
     if (memcmp(have, &want, offsetof(FlashPartHeader, crcData)) != 0)
         return false;
-    const uint8_t *data = (const uint8_t *)(flashPartBase + FLASH_PART_HEADER);
+    const uint8_t *data = (const uint8_t *)(sl.base + FLASH_PART_HEADER);
     return (uint32_t)mz_crc32(MZ_CRC32_INIT, data, want.size) == have->crcData;
 }
 
@@ -928,56 +949,82 @@ static int takeRestartStart()
     return set < (uint32_t)CPS_SET_COUNT ? (int)set : -1;
 }
 
-// Copies the part into flash, with pico_shared's progress screen; the header
-// last, so that an interrupted copy is not taken for a whole one.
-static bool writeFlashPart(int set, int v, int part, const uint8_t *data, uint32_t size)
+// Builds the part a window at a time in PSRAM and copies each into its slot,
+// with pico_shared's progress screen; the header last, so that an
+// interrupted copy is not taken for a whole one. 0 when done, else what went
+// wrong (the failure screen's line).
+static const char *writeFlashPart(int set, int v, int part, const char *dir)
 {
-    if (!flashPartBase || size > flashPartRoom)
-        return false;
+    const FlashSlot &sl = flashSlot[part];
+    const uint32_t size = cps_part_size((cps_set_id_t)set, v, (cps_part_t)part);
+    if (!sl.base || size > sl.room)
+        return "It needs more flash than this board has.";
+    const uint32_t win = size < FLASH_PART_WINDOW ? size : FLASH_PART_WINDOW;
+    uint8_t *const buf = (uint8_t *)psramAlloc(win);
+    if (!buf)
+        return "It does not fit this board's PSRAM.";
     FlashPartHeader h;
     flashPartHeaderFor(&h, set, v, part);
-    h.crcData = (uint32_t)mz_crc32(MZ_CRC32_INIT, data, size);
-    const uint32_t ofs = (uint32_t)(flashPartBase - XIP_BASE);
+    mz_ulong crc = MZ_CRC32_INIT;
+    const uint32_t ofs = (uint32_t)(sl.base - XIP_BASE);
     const uint32_t span = (FLASH_PART_HEADER + size + 0xfff) & ~0xfffu;
-    printf("Copying %s into flash: %lu KB\n", cps_sets[set].title, (unsigned long)(size / 1024));
+    printf("Copying the %s of %s into flash: %lu KB\n", part == CPS_P_MAIN ? "program" : "graphics",
+           cps_sets[set].title, (unsigned long)(size / 1024));
     Frens::flashProgressBegin("Copying game data to flash memory", cps_sets[set].title);
-    // A 64 KB block at a time: erased, then programmed through SRAM in 4 KB
-    // pieces (while flash is programmed the QMI is out of XIP mode, and
-    // PSRAM, on the same QMI, cannot be read; the arena is free until
-    // cps_start()). The USB host stack is run between the steps, as
-    // pico_shared does when it writes a ROM into flash: the interrupts are
-    // off during each step, and a controller left without its host for the
-    // whole copy no longer answers afterwards.
+    // Erased 64 KB at a time ahead of the data, the header's sector first;
+    // programmed through SRAM in 4 KB pieces (while flash is programmed the
+    // QMI is out of XIP mode, and PSRAM, on the same QMI, cannot be read; the
+    // arena is free until cps_start()). The USB host stack is run between
+    // the steps, as pico_shared does when it writes a ROM into flash (the
+    // interrupts are off during each), though the board restarts after the
+    // copy all the same (startSet()).
     uint8_t *const bounce = arena;
     const uint32_t STEP = 0x10000, PIECE = 4096;
     static_assert(sizeof(arena) >= 4096, "the copy's bounce buffer");
-    for (uint32_t blk = 0; blk < span; blk += STEP)
+    uint32_t erased = 0;
+    const char *failed = nullptr;
+    for (uint32_t w = 0; w < size && !failed; w += win)
     {
-        const uint32_t n = span - blk < STEP ? span - blk : STEP;
-        Frens::flashEraseSafe(ofs + blk, n);
-        tuh_task();
-        // the data's bytes in this block (the header sector holds none)
-        for (uint32_t at = blk; at < blk + n; at += PIECE)
+        const uint32_t n = size - w < win ? size - w : win;
+        if (!cps_load_window((cps_set_id_t)set, v, &romIo, dir, (cps_part_t)part, w, n, buf))
         {
-            if (at < FLASH_PART_HEADER || at - FLASH_PART_HEADER >= size)
-                continue;
-            const uint32_t k = at - FLASH_PART_HEADER;
-            const uint32_t len = size - k < PIECE ? size - k : PIECE;
+            failed = "Its files could not be read.";
+            break;
+        }
+        crc = mz_crc32(crc, buf, n);
+        for (uint32_t k = 0; k < n; k += PIECE)
+        {
+            const uint32_t at = FLASH_PART_HEADER + w + k; // in the slot
+            while (erased < span && erased < at + PIECE)
+            {
+                const uint32_t e = span - erased < STEP ? span - erased : STEP;
+                Frens::flashEraseSafe(ofs + erased, e);
+                tuh_task();
+                erased += e;
+            }
+            const uint32_t len = n - k < PIECE ? n - k : PIECE;
             const uint32_t padded = (len + 0xff) & ~0xffu; // whole pages
             memset(bounce + len, 0xff, padded - len);
-            memcpy(bounce, data + k, len);
+            memcpy(bounce, buf + k, len);
             Frens::flashProgramSafe(ofs + at, bounce, padded);
             tuh_task();
+            if (((at + PIECE) & (STEP - 1)) == 0 || k + PIECE >= n)
+                Frens::flashProgressUpdate(at + len, span);
         }
-        Frens::flashProgressUpdate(blk + n, span);
     }
-    memset(bounce, 0xff, 256);
-    memcpy(bounce, &h, sizeof(h));
-    Frens::flashProgramSafe(ofs, bounce, 256);
+    psramFree(buf);
+    if (!failed)
+    {
+        h.crcData = (uint32_t)crc;
+        memset(bounce, 0xff, 256);
+        memcpy(bounce, &h, sizeof(h));
+        Frens::flashProgramSafe(ofs, bounce, 256);
+    }
     xip_cache_invalidate_range(ofs, span);
-    const bool ok = flashPartValid(set, v, part);
-    Frens::flashProgressEnd(ok);
-    return ok;
+    if (!failed && !flashPartValid(set, v, part))
+        failed = "It could not be copied into flash.";
+    Frens::flashProgressEnd(!failed);
+    return failed;
 }
 
 // Whether the parts in mask fit PSRAM as the loader takes them (each its own
@@ -1022,7 +1069,7 @@ static void startSet(int set)
         else if (partsFit(set, v, all & ~(1u << CPS_P_GFX)))
             inFlash = CPS_P_GFX;
         const uint32_t need = inFlash >= 0 ? cps_part_size((cps_set_id_t)set, v, (cps_part_t)inFlash) : 0;
-        if (inFlash < 0 || !flashPartBase || need > flashPartRoom)
+        if (inFlash < 0 || !flashSlot[inFlash].base || need > flashSlot[inFlash].room)
         {
             drawFailedScreen(set, inFlash < 0 ? "It does not fit this board's PSRAM."
                                               : "It needs more flash than this board has.");
@@ -1031,29 +1078,13 @@ static void startSet(int set)
         }
         if (!flashPartValid(set, v, inFlash))
         {
-            const uint8_t *fp[CPS_P_COUNT];
-            uint32_t fs[CPS_P_COUNT];
-            const cps_files_t one = cps_parts_files((cps_set_id_t)set, v, 1u << inFlash);
-            if ((cps_load_parts((cps_set_id_t)set, v, &romIo, dir, psramAlloc, psramFree, 1u << inFlash, fp, fs) &
-                 one) != one)
+            if (const char *why = writeFlashPart(set, v, inFlash, dir))
             {
-                for (int p = 0; p < CPS_P_COUNT; p++)
-                    if (fp[p])
-                        psramFree((void *)fp[p]);
-                drawFailedScreen(set, "Its files could not be read.");
-                state = State::Failed;
-                return;
-            }
-            const bool ok = writeFlashPart(set, v, inFlash, fp[inFlash], fs[inFlash]);
-            psramFree((void *)fp[inFlash]);
-            if (!ok)
-            {
-                drawFailedScreen(set, "It could not be copied into flash.");
+                drawFailedScreen(set, why);
                 state = State::Failed;
                 return;
             }
             restartToStart(set); // see restartToStart()
-
         }
     }
     const unsigned mask = inFlash >= 0 ? all & ~(1u << inFlash) : all;
@@ -1068,7 +1099,7 @@ static void startSet(int set)
         psramParts[p] = parts[p];
     if (inFlash >= 0)
     {
-        parts[inFlash] = (const uint8_t *)(flashPartBase + FLASH_PART_HEADER);
+        parts[inFlash] = (const uint8_t *)(flashSlot[inFlash].base + FLASH_PART_HEADER);
         sizes[inFlash] = cps_part_size((cps_set_id_t)set, v, (cps_part_t)inFlash);
         printf("%s: its %s from flash\n", cps_sets[set].title, inFlash == CPS_P_MAIN ? "program" : "graphics");
     }
@@ -1564,8 +1595,9 @@ static bool skipDraw = false; // the last frame ran late: this one is not drawn
 // Frameskip. In a heavy stretch of play the 68000 (up to about 16,600
 // instructions a frame) and the drawing do not fit a frame together. Left to
 // lateness alone, pictures would be left out irregularly, and the late
-// frames' bands would race the display. So after a late frame every other
-// picture is drawn, regularly (the game still runs every frame), until a
+// frames' bands would race the display. So after late frames (see
+// LATE_PAIR) every other picture is drawn, regularly (the game still runs
+// every frame), until a
 // window of frames shows that every picture would fit again: the emulation
 // and the drawing work (with the sound push) together under FIT_US on
 // average. In that mode the pictures are drawn behind the display
@@ -1573,6 +1605,13 @@ static bool skipDraw = false; // the last frame ran late: this one is not drawn
 // and does not count.
 #define FIT_US 13500u
 #define FIT_WINDOW 60
+// Late frames in a row, the game's own work in a frame or two (Mega Man
+// copies a stage's map into the graphics RAM in one), leave out their own
+// pictures only. The mode starts with a late frame after one that drew,
+// within LATE_PAIR frames of another late one: drawing that does not fit is
+// late, leaves a picture out, draws and is late again.
+#define LATE_PAIR 30
+static uint32_t framesSinceLate = LATE_PAIR;
 static bool halfRate = false;
 static bool halfRateExit = false; // the window says the pictures fit again
 static bool prevDrawn = false;
@@ -2254,13 +2293,19 @@ static void paceFrame(bool init)
     }
     if (skipDraw && !halfRate)
     {
-        halfRate = true;
-        halfRateExit = false;
-        windowFrames = 0;
-        windowEmuSum = windowDrawSum = windowDrawn = 0;
+        if (framesSinceLate < LATE_PAIR && prevDrawn)
+        {
+            halfRate = true;
+            halfRateExit = false;
+            windowFrames = 0;
+            windowEmuSum = windowDrawSum = windowDrawn = 0;
+        }
+        framesSinceLate = 0;
     }
     else if (halfRate && prevDrawn)
         skipDraw = true;
+    if (framesSinceLate < LATE_PAIR)
+        framesSinceLate++;
     drewThisFrame = !skipDraw;
     prevDrawn = drewThisFrame;
 #if CPS_FRAME_STATS

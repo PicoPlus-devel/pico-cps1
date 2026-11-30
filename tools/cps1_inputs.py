@@ -81,7 +81,8 @@ def short_value(s):
                  ("2 Coins/1 Credit (1 to continue)", "2 coins, 1 to cont."),
                  ("600k 2.000k and 4500k", "600k, 2000k, 4500k"),
                  ("1 Credit/No Continue", "1 credit, no cont."),
-                 ("2 Credits/Winner Continue", "2 credits, win stays")):
+                 ("2 Credits/Winner Continue", "2 credits, win stays"),
+                 ("2 Coins to Start, 1 to Continue", "2 to start, 1 cont.")):
         t = t.replace(a, b)
     if t == "1 players":
         t = "1 player"

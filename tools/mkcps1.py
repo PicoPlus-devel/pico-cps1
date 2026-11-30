@@ -110,6 +110,12 @@ def parse_games(src):
                          r'"([^"]*)",\s*"([^"]*)"', src, re.M):
         games[m.group(2)] = {"year": m.group(1), "parent": m.group(3), "machine": m.group(4), "input": m.group(5),
                              "init": m.group(7), "rot": m.group(8), "title": m.group(10)}
+    # the CPS Changer's sets are consoles: CONS(year, name, parent, compat,
+    # machine, input, class, init, company, title, flags), no rotation
+    for m in re.finditer(r"^CONS\(\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*(\w+),\s*"
+                         r'"([^"]*)",\s*"([^"]*)"', src, re.M):
+        games[m.group(2)] = {"year": m.group(1), "parent": m.group(3), "machine": m.group(5), "input": m.group(6),
+                             "init": m.group(8), "rot": "ROT0", "title": m.group(10)}
     return games
 
 
@@ -280,13 +286,17 @@ def main():
             controls.append("CPS_CTRL_4WAY")
         if ctrl0["dial"]:
             controls.append("CPS_CTRL_DIAL")
+        nbuttons = len(ctrl0["buttons"])
+        if game in getattr(cps1_games, "CONTROLS", {}):
+            nbuttons, extra = cps1_games.CONTROLS[game]
+            controls += extra
         rot = games[sets[0]]["rot"]
         if rot not in ("ROT0", "ROT270"):
             raise SystemExit("%s: %s not supported" % (game, rot))
         setrows.append("    [%s] = {%s, %s, %s, {%s}, {%s}, %d, files_%s, %d, hw_%s, vdips_%s, %d, %s, %d}," % (
             enum[-1], c_str(title), c_str(game.upper()), c_str(sets[0]),
             ", ".join(c_str(s) for s in sets), ", ".join(c_str(v[1]) for v in variants),
-            len(sets), game, len(order), game, game, len(ctrl0["buttons"]), " | ".join(controls) or "0",
+            len(sets), game, len(order), game, game, nbuttons, " | ".join(controls) or "0",
             1 if rot == "ROT270" else 0))
 
     out = list(head)

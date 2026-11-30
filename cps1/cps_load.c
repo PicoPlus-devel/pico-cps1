@@ -33,6 +33,7 @@ typedef struct
     const cps_set_info_t *s;
     uint8_t *region[CPS_R_COUNT];
     uint32_t size[CPS_R_COUNT];
+    uint32_t win[CPS_R_COUNT]; /* the region's first byte held (cps_load_window) */
     int failed;
 } load_ctx_t;
 
@@ -65,13 +66,14 @@ static uint8_t *dest(void *arg, int i)
     uint8_t *r = c->region[f->region];
     if (!r)
         return NULL;
-    if (f->offset + span(f) > c->size[f->region] ||
-        (f->len1 < f->size && f->cont + (f->size - f->len1) > c->size[f->region]))
+    const uint32_t w = c->win[f->region];
+    if (f->offset < w || f->offset - w + span(f) > c->size[f->region] ||
+        (f->len1 < f->size && (w || f->cont + (f->size - f->len1) > c->size[f->region])))
     {
-        c->failed = 1; /* a table error: the file does not fit the region */
+        c->failed = 1; /* a table error, or a file across the window's edge */
         return NULL;
     }
-    return direct(f) ? r + f->offset : CPS_LOAD_STREAM;
+    return direct(f) ? r + (f->offset - w) : CPS_LOAD_STREAM;
 }
 
 /* bytes ofs..ofs+n-1 of a file that is not placed as it is, into its region */
@@ -80,7 +82,7 @@ static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
     load_ctx_t *c = (load_ctx_t *)arg;
     const cps_romfile_t *f = &c->s->files[i];
     uint8_t *const base = c->region[f->region];
-    uint8_t *r = base + f->offset;
+    uint8_t *r = base + (f->offset - c->win[f->region]);
     const uint32_t end = ofs + n;
     s -= ofs; /* s[k]: byte k of the file */
     switch (f->kind)
@@ -111,6 +113,10 @@ static void put(void *arg, int i, uint32_t ofs, const uint8_t *s, uint32_t n)
     }
 }
 
+/* the bytes of a region (part of it in a window) made what the machine runs
+ * from: the program's words to the host's order, the graphics decoded */
+static void finish(int r, uint8_t *p, uint32_t size);
+
 /* 8 bits of a plane, the leftmost pixel in bit 7, spread to bit 0 of 8
  * nibbles, the leftmost in the low one */
 static uint32_t spread_bits(unsigned b)
@@ -135,6 +141,19 @@ static void decode_gfx(uint8_t *g, uint32_t size)
         const uint8_t *p = g + 4 * k;
         w[k] = lut[p[0]] | lut[p[1]] << 1 | lut[p[2]] << 2 | lut[p[3]] << 3;
     }
+}
+
+static void finish(int r, uint8_t *p, uint32_t size)
+{
+    if (r == CPS_R_MAIN)
+        for (uint32_t k = 0; k + 1 < size; k += 2)
+        {
+            const uint8_t t = p[k];
+            p[k] = p[k + 1];
+            p[k + 1] = t;
+        }
+    else if (r == CPS_R_GFX)
+        decode_gfx(p, size);
 }
 
 static const uint8_t region_part[CPS_R_COUNT] = {
@@ -201,19 +220,9 @@ cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const ch
     if (got != want)
         goto out;
 
-    /* the program: big-endian words to the host's order */
-    if (c.region[CPS_R_MAIN])
-    {
-        uint8_t *p = c.region[CPS_R_MAIN];
-        for (uint32_t k = 0; k + 1 < c.size[CPS_R_MAIN]; k += 2)
-        {
-            const uint8_t t = p[k];
-            p[k] = p[k + 1];
-            p[k + 1] = t;
-        }
-    }
-    if (c.region[CPS_R_GFX])
-        decode_gfx(c.region[CPS_R_GFX], c.size[CPS_R_GFX]);
+    for (int r = 0; r < CPS_R_COUNT; r++)
+        if (c.region[r])
+            finish(r, c.region[r], c.size[r]);
 
     for (int r = 0; r < CPS_R_COUNT; r++)
         if (c.region[r])
@@ -230,4 +239,47 @@ out:
         if (c.region[r])
             free_fn(c.region[r]);
     return got;
+}
+
+/* the region a part is */
+static int part_region(cps_part_t part)
+{
+    for (int r = 0; r < CPS_R_COUNT; r++)
+        if (region_part[r] == (uint8_t)part)
+            return r;
+    return -1;
+}
+
+cps_files_t cps_window_files(cps_set_id_t set, int v, cps_part_t part, uint32_t ofs, uint32_t size)
+{
+    const cps_set_info_t *s = &cps_sets[set];
+    const cps_files_t mine = cps_parts_files(set, v, 1u << part);
+    cps_files_t w = 0;
+    for (int i = 0; i < s->nfiles; i++)
+        if ((mine >> i & 1) && s->files[i].offset >= ofs && s->files[i].offset < ofs + size)
+            w |= (cps_files_t)1 << i;
+    return w;
+}
+
+int cps_load_window(cps_set_id_t set, int v, const cps_io_t *io, const char *dir, cps_part_t part, uint32_t ofs,
+                    uint32_t size, uint8_t *buf)
+{
+    const int r = part_region(part);
+    const cps_hw_t *hw = &cps_sets[set].hw[v];
+    /* whole 8-byte groups: a graphics row, 2 program words */
+    if (r < 0 || (r != CPS_R_MAIN && r != CPS_R_GFX) || (ofs | size) & 7 || ofs + size > hw->region_size[r])
+        return 0;
+    load_ctx_t c;
+    memset(&c, 0, sizeof(c));
+    c.s = &cps_sets[set];
+    c.region[r] = buf;
+    c.size[r] = size;
+    c.win[r] = ofs;
+    memset(buf, (hw->erase_ff >> r & 1) ? 0xff : 0x00, size);
+    const cps_files_t want = cps_window_files(set, v, part, ofs, size);
+    const cps_files_t got = cps_load_files(set, want, io, dir, dest, put, NULL, &c);
+    if (c.failed || got != want)
+        return 0;
+    finish(r, buf, size);
+    return 1;
 }
