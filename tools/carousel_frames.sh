@@ -51,5 +51,11 @@ shot sf2ce 2000
 shot sf2hf 2000
 shot megaman 2200
 shot sfzch 2000
+shot wof 800
+shot dino 500
+shot punisher 4000 # after the story of the introduction
+shot slammast 900
+shot mbombrd 1000
+shot wofch 700
 
 python3 pico_shared/tools/mkcarousel.py tools/carousel.txt "$out" .

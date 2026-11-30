@@ -44,6 +44,9 @@
  *                  F (outdir/ram_F_*.bin)
  *   --dswa N       the DIP switches of DSWA, instead of the variant's default
  *   --dswb N, --dswc N  the same for DSWB and DSWC (N in decimal or 0x hex)
+ *   --arcade-cpu   the 68000 at MAME's speed (cps_set_fast_cpu(0)); the
+ *                  frames it is busy to the end (no wait for the next
+ *                  frame) are counted, from frame 300 on
  *   --flash-part P build part P (0 the program, 1 the graphics) alone first,
  *                  2 MB at a time, and copy it away, then the others, as the
  *                  board does for a set too large for PSRAM (into flash)
@@ -102,6 +105,7 @@
 #define MAX_PIXELS (CANVAS_W * CANVAS_H)
 static int canvas_w = CANVAS_W, canvas_h = CANVAS_H;
 static int view; /* --view: 0 the raster, else CPS_VIEW_* */
+static uint32_t busy_frames, busy_total; /* frames without a wait of the 68000 (none skipped) */
 static int flash_part = -1; /* --flash-part: a part built alone and copied (the board's flash), or -1 */
 
 /* --profile: the 68000's instructions per ROM page and per handler, from
@@ -478,6 +482,8 @@ int main(int argc, char **argv)
             const int port = argv[a][5] - 'a';
             dsw[port] = (int)strtol(argv[++a], NULL, 0);
         }
+        else if (!strcmp(argv[a], "--arcade-cpu"))
+            cps_set_fast_cpu(0);
         else if (!strcmp(argv[a], "--flash-part") && a + 1 < argc)
             flash_part = atoi(argv[++a]);
         else if (!strcmp(argv[a], "--view") && a + 1 < argc)
@@ -799,7 +805,17 @@ int main(int argc, char **argv)
         }
         double ta = now_s();
         frame_insns = frame_cold = frame_coldh = 0;
-        cps_run_frame(in);
+        {
+            extern uint32_t cps_m68k_spins;
+            const uint32_t sp0 = cps_m68k_spins;
+            cps_run_frame(in);
+            if (f >= 300)
+            {
+                busy_total++;
+                if (cps_m68k_spins == sp0)
+                    busy_frames++;
+            }
+        }
         if (framelog)
             fprintf(framelog, "%d %u %u %u\n", f, frame_insns, frame_cold, frame_coldh);
         double tb = now_s();
@@ -1000,5 +1016,7 @@ int main(int argc, char **argv)
     if (live)
         hsdl_quit();
 #endif
+    if (busy_total)
+        printf("68000 busy to the end of the frame: %u of %u frames\n", busy_frames, busy_total);
     return 0;
 }

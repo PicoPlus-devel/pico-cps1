@@ -1,6 +1,6 @@
 # pico-cps1
 
-An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. It runs 23 CPS1 games, from Ghouls'n Ghosts to Mega Man: The Power Battle and Street Fighter Zero.
+An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. It runs 29 CPS1 games, from Ghouls'n Ghosts to Mega Man: The Power Battle and Street Fighter Zero, the QSound games among them.
 
 # General Info
 
@@ -15,14 +15,17 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 
 ## v0.1
 
-- First release, with 23 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition*, *Street Fighter II': Hyper Fighting*, *Mega Man: The Power Battle* and *Street Fighter Zero* (CPS Changer).
+- First release, with 29 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition*, *Street Fighter II': Hyper Fighting*, *Mega Man: The Power Battle*, *Street Fighter Zero* (CPS Changer), and the QSound games *Warriors of Fate*, *Cadillacs and Dinosaurs*, *The Punisher*, *Saturday Night Slam Masters*, *Muscle Bomber Duo* and *Tenchi wo Kurau II* (CPS Changer). The QSound games also need MAME's `qsound.zip` next to their zip.
 - One binary for all games: the games found on the SD card are shown in a carousel with the title screen of each game, and the game played last starts after ten seconds. In pico-bootLoader's attract mode the carousel runs on to the game that is about to start.
 - The full 384-pixel-wide picture of the arcade board, stretched to the width of the screen.
 - The vertical games (*1941*, *Mercs*, *Varth*) are shown upright. *Tate mode* in the settings menu shows them for a monitor turned on its side.
 - Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire. The Street Fighter games have six buttons, laid out as on the SNES (punches on Y, X and L, kicks on B, A and R), or on the two rows of a Mega Drive pad with six buttons. In *Mega Man* the shoulder buttons change the weapon.
-- *Street Fighter II': Champion Edition*, *Hyper Fighting*, *Mega Man* and *Street Fighter Zero* are too large for PSRAM alone: part of their data is copied into the board's flash memory when the game is started for the first time, which takes about 8 seconds for the Street Fighter II games and about 45 seconds for the others, after which the board restarts. *Mega Man* and *Street Fighter Zero* need a board with 16 MB of flash.
+- Eight games are too large for PSRAM alone (*Street Fighter II': Champion Edition* and *Hyper Fighting*, *Mega Man*, *Street Fighter Zero*, *Cadillacs and Dinosaurs*, *The Punisher*, *Saturday Night Slam Masters* and *Muscle Bomber Duo*): part of their data is copied into the board's flash memory when the game is started for the first time, which takes about 8 seconds, or 35 to 45 seconds for the games that copy their graphics, after which the board restarts. Those that copy their graphics need a board with 16 MB of flash.
 - When a stage is set up, and in the busiest parts of the vertical games, every other picture can be drawn, so the game and its sound keep their full speed.
 - The DIP switches of each game can be changed in the settings menu. Saving a change restarts the game.
+- The settings menu also sets the 68000's speed per game: *Fast* (the default) keeps the busiest scenes at full speed, *Arcade* lets them slow down as on the arcade board.
+- The QSound games' settings are changed in their own test menu, which the settings menu opens; they are saved on the SD card.
+- The carousel lists the games in alphabetical order, and a loading screen with a progress bar shows while a game loads.
 - The games also run from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), including its attract mode.
 
 ## Downloads by configuration

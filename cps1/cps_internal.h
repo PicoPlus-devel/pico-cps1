@@ -11,6 +11,7 @@
 
 #include "cps1.h"
 #include "cps_port.h"
+#include "eeprom93c46.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,6 +53,7 @@ enum
     CPS_PG_IO,       /* 0x800000: the inputs, the CPS-A and CPS-B, the latches */
     CPS_PG_GFXRAM,   /* 0x900000-0x92ffff */
     CPS_PG_RAM,      /* 0xff0000: work RAM */
+    CPS_PG_QSOUND,   /* 0xf00000-0xf1ffff on the QSound board */
 };
 
 /* The graphics RAM: 192 KB at 0x900000; the CPS-A's bases (16 bits, x 256)
@@ -125,8 +127,9 @@ typedef struct
     uint16_t dial[2], dial_start[2]; /* its counters, and where they were reset */
     uint32_t frame;
 
-    cps_event_t events[CPS_MAX_EVENTS];
+    cps_event_t *events; /* CPS_MAX_EVENTS, from `slow` (cps_reserve) */
     int nevents;
+    eeprom93c46_t eeprom; /* the QSound games' */
 
     cps_stats_t stats;
     uint32_t fast_bytes;
@@ -136,6 +139,28 @@ extern cps_t m;
 
 /* cps1.c: the 68000's cycle of the frame now */
 uint32_t cps_main_cycle_now(void);
+
+/* The sound board's state (SRAM): board A's (cps_sound.c) or the QSound
+ * board's (cps_qsound.c), as the set has one or the other. Both run on
+ * core1 (or on core0 after the 68000's frame). */
+#define CPS_SOUND_MEM_BYTES (sizeof(void *) == 4 ? 10240 : 16384) /* the host's pointers are wider */
+extern uint64_t cps_sound_mem[CPS_SOUND_MEM_BYTES / 8];
+
+/* cps_qsound.c: the QSound board. The sound CPU's side (core0, with the
+ * 68000): */
+int cps_qsound_reserve(cps_alloc_fn slow); /* its slow memory, at boot */
+int cps_qsound_start(cps_alloc_fn slow);   /* 0: the data is not right */
+uint32_t cps_qsound_hot(cps_alloc_fn fast); /* its hottest pages into fast memory: the bytes */
+void cps_qsound_reset(void);               /* the 68000's view of the shared RAM */
+void cps_qsound_frame_begin(void);         /* at the start of each 68000 frame */
+uint8_t cps_qsound_ram_read(int which, unsigned offset);
+void cps_qsound_ram_write(int which, unsigned offset, uint8_t value);
+uint32_t cps_qsound_pc(void);
+uint32_t cps_qsound_writes(void);
+/* the board's side (cps_sound_start, _reset, _frame on core1) */
+void cps_qsound_board_start(void);
+void cps_qsound_board_reset(void);
+void cps_qsound_sound_frame(const cps_event_t *events, int nevents, int16_t *audio, int n);
 
 /* the graphics RAM at a CPS-A base register, aligned (MAME's cps1_base) */
 static inline uint16_t *cps_base(int reg, uint32_t boundary)

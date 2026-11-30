@@ -23,6 +23,28 @@ The emulated board in this directory is built from these sources:
       s16_sound.c and pico-robocop2's r2_sound.c; GNU General Public License
       v3.0.
 
+  cps_qsound.c
+      The QSound board after MAME's cps1.cpp (qsound_main_map,
+      qsound_sub_map, qsound_banksw_w, the qsound machine config; license as
+      above): the sound CPU's map, its time against the 68000's and the
+      DSP's samples. Written for this project; GNU General Public License
+      v3.0.
+
+  qsound.c, qsound.h
+      MAME's src/devices/sound/qsoundhle.cpp, the QSound DSP's high-level
+      emulation (license BSD-3-Clause, copyright-holders superctr, Valley
+      Bell), translated to C.
+
+  kabuki.c, kabuki.h
+      MAME's src/mame/capcom/kabuki.cpp, the sound CPU's decryption
+      (license BSD-3-Clause, copyright-holders Nicola Salmoria), translated
+      to C.
+
+  eeprom93c46.c, eeprom93c46.h
+      MAME's src/devices/machine/eepromser.cpp and eeprom.cpp for the 93C46
+      in 8-bit mode (license BSD-3-Clause, copyright-holders Aaron Giles),
+      translated to C.
+
   cps_load.c, cps_sets.c
       After MAME's cps1.cpp (license as above): the ROM layouts, the graphics
       decoding, the ROM sets and their DIP switches. Written for this

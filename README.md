@@ -1,6 +1,6 @@
 # pico-cps1
 
-**pico-cps1** is an emulator of Capcom's CP System arcade board (CPS1, 1988-1995) for RP2350-based microcontroller boards with PSRAM, with video and audio over HDMI. It runs 23 games of the board, from **Ghouls'n Ghosts** (Daimakaimura, 1988) to **Mega Man: The Power Battle** and **Street Fighter Zero** (1995), each in its MAME versions, the vertical shooters among them shown upright; see [Game data](#game-data). The rest of the CPS1 library is planned. One binary holds all games: the board offers those found on the SD card in a carousel. It emulates the board: the 68000 main CPU at 10 or 12 MHz, the CPS-A and CPS-B custom chips with their three scrolling tile layers, 256 sprites in blocks of 16x16 tiles, the layer priorities and the palette with its brightness, and the sound board, a Z80 with a Yamaha YM2151 and an OKI MSM6295. The emulation is based on the cps1 driver of [MAME](https://www.mamedev.org/), the 68000 core [Musashi](https://github.com/kstenerud/Musashi), and MAME's Z80, YM2151 and MSM6295 emulations.
+**pico-cps1** is an emulator of Capcom's CP System arcade board (CPS1, 1988-1995) for RP2350-based microcontroller boards with PSRAM, with video and audio over HDMI. It runs 29 games of the board, from **Ghouls'n Ghosts** (Daimakaimura, 1988) to **Mega Man: The Power Battle** and **Street Fighter Zero** (1995), each in its MAME versions, the vertical shooters among them shown upright; see [Game data](#game-data). The rest of the CPS1 library is planned. One binary holds all games: the board offers those found on the SD card in a carousel. It emulates the board: the 68000 main CPU at 10 or 12 MHz, the CPS-A and CPS-B custom chips with their three scrolling tile layers, 256 sprites in blocks of 16x16 tiles, the layer priorities and the palette with its brightness, and the sound board, a Z80 with a Yamaha YM2151 and an OKI MSM6295, or in the later games the QSound board, an encrypted Z80 with Capcom's QSound DSP and an EEPROM. The emulation is based on the cps1 driver of [MAME](https://www.mamedev.org/), the 68000 core [Musashi](https://github.com/kstenerud/Musashi), and MAME's Z80, YM2151, MSM6295 and QSound emulations.
 
 It runs on the [Adafruit Fruit Jam](https://www.adafruit.com/product/6200), the [Pimoroni Pico Plus 2](https://shop.pimoroni.com/products/pimoroni-pico-plus-2?variant=42092668289107) with the Adafruit DVI breakout, the [Murmulator M2](https://murmulator.ru), the [Adafruit Feather RP2350 with HSTX Port](https://www.adafruit.com/product/6130) with PSRAM, the [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroPython/PICO/RP2040-PICO-PC/) with a Pimoroni Pico Plus 2, the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3), and the [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) with PSRAM; see [Supported hardware](#supported-hardware).
 
@@ -36,7 +36,7 @@ The emulator can also be started from [pico-bootLoader](https://github.com/PicoP
 1. **Flash the emulator.** Download the `.uf2` for your board from the [Releases](https://github.com/PicoPlus-devel/pico-cps1/releases) page; the table under [Supported hardware](#supported-hardware) gives the file name for each board. Hold BOOTSEL, connect the board over USB, and copy the `.uf2` onto the `RP2350` drive that appears.
 2. **Prepare the SD card.** Format a microSD card as FAT32 (recommended) or exFAT. The board creates the folder `/roms/arcade` the first time it starts with the card inserted.
 3. **Copy the ROM sets.** Copy each game's MAME zip into a folder of its own in `/roms/arcade`, named after the zip in capitals: `ffight.zip` into `/roms/arcade/FFIGHT`, `ghouls.zip` into `/roms/arcade/GHOULS`, and so on, with a card reader or through [USB drive mode](#usb-drive-mode). The ROM sets are not part of this project, and holding the rights to them is the user's responsibility; [Game data](#game-data) lists the games and folders, and describes which versions are accepted and how the files are recognised.
-4. **Play.** Insert the card and power on the board. When more than one game is on the card, a carousel shows them, the title screen of each with its name and version to the right of it and the selected game in colour in the middle: **UP** and **DOWN** move one game, **LEFT** and **RIGHT** three, and **A** or **START** starts the selected one; after ten seconds the game played last starts. When pico-bootLoader's attract mode starts the emulator, the carousel runs on to a randomly chosen game, which blinks and then starts; any button stops it. Loading a game takes a few seconds; the board then runs the game's own power-on test. Press **SELECT** to insert a coin and **START** to start a game. Quitting a game from the settings menu returns to the carousel.
+4. **Play.** Insert the card and power on the board. When more than one game is on the card, a carousel shows them in alphabetical order, the title screen of each with its name and version to the right of it and the selected game in colour in the middle: **UP** and **DOWN** move one game, **LEFT** and **RIGHT** three, and **A** or **START** starts the selected one; after ten seconds the game played last starts. When pico-bootLoader's attract mode starts the emulator, the carousel runs on to a randomly chosen game, which blinks and then starts; any button stops it. Loading a game takes a few seconds, shown on a screen with the game's name and a bar that fills as its files are read; the board then runs the game's own power-on test. Press **SELECT** to insert a coin and **START** to start a game. Quitting a game from the settings menu returns to the carousel.
 
 ***
 
@@ -103,6 +103,19 @@ The games as the emulator draws them. The pictures were captured with the [host 
 
 <table>
   <tr>
+    <td><img width="213" alt="Warriors of Fate: a warrior on horseback in the forest" src="docs/screenshots/wof.png" /></td>
+    <td><img width="213" alt="Cadillacs and Dinosaurs: Hannah throws the poachers" src="docs/screenshots/dino.png" /></td>
+    <td><img width="213" alt="The Punisher: a fight in the bar of the first stage" src="docs/screenshots/punisher.png" /></td>
+  </tr>
+  <tr>
+    <td><img width="213" alt="Saturday Night Slam Masters: a match in the ring" src="docs/screenshots/slammast.png" /></td>
+    <td><img width="213" alt="Muscle Bomber Duo: a tag team match" src="docs/screenshots/mbombrd.png" /></td>
+    <td><img width="213" alt="Tenchi wo Kurau II: a general on horseback in the forest" src="docs/screenshots/wofch.png" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
     <td><img width="187" alt="1941: Counter Attack: the P-38 over the sea, upright" src="docs/screenshots/1941.png" /></td>
     <td><img width="187" alt="Mercs: the mercenary on the beach of the first stage, upright" src="docs/screenshots/mercs.png" /></td>
     <td><img width="187" alt="Varth: the fighter over the ruined city, upright" src="docs/screenshots/varth.png" /></td>
@@ -114,28 +127,30 @@ The games as the emulator draws them. The pictures were captured with the [host 
 ## Status and limitations
 
 > [!NOTE]
-> This is work in progress. The games run with sound on the Adafruit Fruit Jam; the other boards need more testing. The rest of the CPS1 library is planned: the quiz games and Pang! 3, and the games with the QSound board.
+> This is work in progress. The games run with sound on the Adafruit Fruit Jam; the other boards need more testing. The rest of the CPS1 library is planned: the quiz games and Pang! 3.
 
 Worth knowing before you start:
 
 - **PSRAM is required, 8 MB.** A game's data, between 3.3 and 7.4 MB, is built in PSRAM each time it starts, next to the board's 192 KB of graphics RAM. A board without PSRAM shows a screen that says so.
-- **Four games use the board's flash memory.** Their data does not fit PSRAM, so part of it is copied into flash, after the emulator itself, and read from there: the program of Street Fighter II': Champion Edition and Hyper Fighting (1.5 MB of 7.9 MB), and the graphics of Mega Man: The Power Battle and Street Fighter Zero (8 MB of 9.8 and 10.3 MB). The copy is made when the game is started and the flash does not hold it yet, that is the first time and after another version or the other game of its pair was played. A program and a set of graphics are kept in separate places, so the Street Fighter II games and the other two do not replace each other's copy. The copy shows a progress screen and takes about 8 seconds for a program and about 45 seconds for a set of graphics; then the board restarts and starts the game. The Street Fighter II games need a board with at least 4 MB of flash, Mega Man and Street Fighter Zero one with 16 MB.
+- **Eight games use the board's flash memory.** Their data does not fit PSRAM, so part of it is copied into flash, after the emulator itself, and read from there: the program of Street Fighter II': Champion Edition and Hyper Fighting, Cadillacs and Dinosaurs and The Punisher (1.5 MB), and the graphics of Mega Man: The Power Battle and Street Fighter Zero (8 MB), Saturday Night Slam Masters and Muscle Bomber Duo (6 MB). The copy is made when the game is started and the flash does not hold it yet, that is the first time and after another version or another game of the same kind was played. A program and a set of graphics are kept in separate places, so a game of the one kind does not replace the copy of a game of the other. The copy shows a progress screen and takes about 8 seconds for a program and 35 to 45 seconds for a set of graphics; then the board restarts and starts the game. The games with their program in flash need a board with at least 4 MB of flash, those with their graphics in flash one with 16 MB.
 - **The picture is 384 x 224 pixels**, wider than the 320 x 240 picture of the other emulators of this family. It is stretched to the full width of the 640 x 480 HDMI output, every three pixels shown as five, and each line is shown twice, with a black border of 16 lines above and below. The menus keep the 320 x 240 picture.
 - **The vertical games are shown upright.** 1941, Mercs and Varth were played on a monitor turned on its side; their picture is shown upright, 224 x 384 pixels, in the middle of the display: every three pixels across shown as five and the 384 rows scaled to the 480 lines, which keeps the shape of the arcade picture. *Tate mode* in the settings menu shows it for a monitor turned on its side instead: *Bottom left* for a monitor turned clockwise, *Bottom right* for one turned counterclockwise, both at the full size of the display.
 - **The games run at 60 Hz**, the refresh rate of the HDMI output, one frame of the arcade board per frame of the display. The arcade board runs at 59.64 Hz, so the games run about 0.6% faster than in the arcade. The sound chips keep their pitch.
 - **When a stage is set up, a few pictures can be left out.** A game that copies a stage's map into the graphics RAM over a few frames is drawn every other picture for about half a second, while the game and its sound keep running at full speed. Each picture is drawn behind the display's beam, so it is never shown half drawn.
-- **The busiest parts of the vertical games can be drawn at half rate.** Drawn upright, the busiest stretches of 1941, Mercs and Varth can take longer than a frame; there every other picture is drawn, for some seconds at a time, while the game and its sound keep running at full speed. The heaviest scenes measured in the other games, the fights of Final Fight and Knights of the Round, keep 60 pictures a second.
+- **The busiest parts of some games are drawn at half rate.** Drawn upright, the busiest stretches of 1941, Mercs and Varth can take longer than a frame, and so do the matches of Saturday Night Slam Masters and Muscle Bomber Duo; there every other picture is drawn, for some seconds at a time, while the game and its sound keep running at full speed. The heaviest scenes measured in the other games, such as the fights of Final Fight, Knights of the Round, Warriors of Fate, Cadillacs and Dinosaurs and The Punisher, keep 60 pictures a second.
+- **The QSound board's sound CPU runs a frame behind the 68000.** It hears every write of the 68000 at its time, but the 68000 sees what the sound CPU writes back two frames late. The games only check there whether a sound command has been taken, so a sound can start up to two frames (33 ms) later than on the board; measured over scripted play, the pictures of all six games are the same as with the sound CPU in step.
 - **Some games are silent in their attract mode** until the demonstration play, as on the arcade board, or by their *Demo sounds* switch.
 - **Two players**, each with a controller. The King of Dragons and Knights of the Round can be set to three players by a DIP switch, Captain Commando to four; the third and fourth players have no controller. Ghouls'n Ghosts has a 4-way joystick, as on its cabinet: of a diagonal, the direction pressed last counts.
 - **No save states, and high scores are not kept.** A high score survives until the board is reset or powered off.
-- **The DIP switches start at MAME's defaults.** They can be changed in the settings menu; see [DIP switches](#dip-switches).
+- **The DIP switches start at MAME's defaults.** They can be changed in the settings menu; see [DIP switches](#dip-switches). The QSound games keep their settings in an EEPROM instead, which they change in their own test menu; the settings menu opens it (see [DIP switches](#dip-switches)). Each game writes its default settings on its first start; with those, Warriors of Fate, Cadillacs and Dinosaurs, The Punisher and Tenchi wo Kurau II play their attract mode without sound.
+- **The 68000 has a quarter more time a frame than on the board by default.** Busy scenes that slow down on the arcade board run at full speed; the settings menu can set the 68000 to the arcade's speed instead; see [DIP switches](#dip-switches).
 - Development and testing take place on the host test harness and on the Adafruit Fruit Jam. The other supported boards are built by the release workflow but need more testing.
 
 ***
 
 ## Game data
 
-Twenty-three MAME sets are supported, each in the versions listed:
+Twenty-nine MAME sets are supported, each in the versions listed:
 
 | Game | MAME set | SD card folder |
 | --- | --- | --- |
@@ -162,8 +177,16 @@ Twenty-three MAME sets are supported, each in the versions listed:
 | Street Fighter II': Hyper Fighting | `sf2hf` (World 921209), or its clones `sf2hfu` (USA 921209) and `sf2hfj` (Street Fighter II' Turbo, Japan 921209) | `/roms/arcade/SF2HF` |
 | Mega Man: The Power Battle | `megaman` (USA 951006), or its clones `megamana` (Asia 951006) and `rockmanj` (Rockman: The Power Battle, Japan 950922) | `/roms/arcade/MEGAMAN` |
 | Street Fighter Zero | `sfzch` (CPS Changer, Japan 951020), or its clones `sfach` (Street Fighter Alpha: Warriors' Dreams, CPS Changer, USA 950727) and `sfzbch` (CPS Changer, Brazil 950727) | `/roms/arcade/SFZCH` |
+| Warriors of Fate | `wof` (World 921031), or its clones `wofr1` (World 921002), `wofu` (USA 921031), `wofa` (Sangokushi II, Asia 921005) and `wofj` (Tenchi wo Kurau II, Japan 921031); and `qsound.zip` | `/roms/arcade/WOF` |
+| Cadillacs and Dinosaurs | `dino` (World 930201), or its clones `dinou` (USA 930201), `dinoa` (Asia TW 930223) and `dinoj` (Cadillacs: Kyouryuu Shin Seiki, Japan 930201); and `qsound.zip` | `/roms/arcade/DINO` |
+| The Punisher | `punisher` (World 930422), or its clones `punisheru` (USA 930422), `punisherh` (Hispanic 930422) and `punisherj` (Japan 930422); and `qsound.zip` | `/roms/arcade/PUNISHER` |
+| Saturday Night Slam Masters | `slammast` (World 930713), or its clones `slammastu` (USA 930713) and `mbomberj` (Muscle Bomber: The Body Explosion, Japan 930713); and `qsound.zip` | `/roms/arcade/SLAMMAST` |
+| Muscle Bomber Duo | `mbombrd` (Ultimate Team Battle, World 931206), or its clone `mbombrdj` (Heat Up Warriors, Japan 931206); and `qsound.zip` | `/roms/arcade/MBOMBRD` |
+| Tenchi wo Kurau II | `wofch` (CPS Changer, Japan 921031); and `qsound.zip` | `/roms/arcade/WOFCH` |
 
-The first complete version of a game is used, in the order of the table. The versions differ in their program ROMs; some are laid out on other ROM boards, and the Japanese ones show their Japanese titles (Daimakaimura, Lost Worlds, Area 88, Chiki Chiki Boys, Wonder 3, Senjou no Ookami II, Rockman). The Japan resale versions, and all versions of Varth, Street Fighter II': Champion Edition and Hyper Fighting, Mega Man and Street Fighter Zero, run on a later board with a 12 MHz 68000. Street Fighter Zero is the version for the CPS Changer, Capcom's home system built on the CPS1 board; it has no coin slots, and a game is started with START. Bootlegs and hacks are not supported. MAME's merged zips take between 2.7 MB (`unsquad.zip`, `nemo.zip`) and 46 MB (`sf2ce.zip`, which also holds many bootlegs) on the card.
+The first complete version of a game is used, in the order of the table. The versions differ in their program ROMs; some are laid out on other ROM boards, and the Japanese ones show their Japanese titles (Daimakaimura, Lost Worlds, Area 88, Chiki Chiki Boys, Wonder 3, Senjou no Ookami II, Rockman, Tenchi wo Kurau II, Cadillacs: Kyouryuu Shin Seiki, Muscle Bomber). The Japan resale versions, and all versions of Varth, Street Fighter II': Champion Edition and Hyper Fighting, Mega Man, Street Fighter Zero and the QSound games, run on a later board with a 12 MHz 68000. Street Fighter Zero and Tenchi wo Kurau II are the versions for the CPS Changer, Capcom's home system built on the CPS1 board; they have no coin slots, and a game is started with START.
+
+The six QSound games also need `qsound.zip`, MAME's ROM of the QSound DSP (`dl-1425.bin`), in the game's folder next to its zip, or the file itself unzipped; without it the game is not listed. Bootlegs and hacks are not supported. MAME's merged zips take between 2.7 MB (`unsquad.zip`, `nemo.zip`) and 46 MB (`sf2ce.zip`, which also holds many bootlegs) on the card.
 
 Copy the set to its folder in either form:
 
@@ -273,6 +296,8 @@ The games use a joystick and two buttons for each player: button 1 is the attack
 
 **Mega Man: The Power Battle** has a third button, which changes Mega Man's weapon: the shoulder buttons (L or R, LB or RB, L1/L2 or R1/R2), C on a Mega Drive pad, Q or W on the keyboard. Buttons 1 and 2 shoot and jump.
 
+**Saturday Night Slam Masters** and **Muscle Bomber Duo** have three buttons: button 1 attacks and button 2 jumps, as in the other games, and the third button is on the shoulder buttons (L or R, LB or RB, L1/L2 or R1/R2), C on a Mega Drive pad, Q or W on the keyboard.
+
 **Forgotten Worlds** has a rotary dial on its joystick that turns the soldier's aim, and one fire button. On a controller the left face button (Y) turns the aim counterclockwise and the right one (A) clockwise, while held; the bottom and top face buttons (B, X) fire. This is the layout of the Mega Drive version, where the outer buttons turn and the middle one fires. On the keyboard, V turns counterclockwise and X clockwise; Z and C fire. The game fires while the button is held, so rapid fire does not apply.
 
 A coin is inserted when SELECT is released, and only when no other button was pressed while it was held, so opening the settings menu does not insert a coin. Each controller's SELECT feeds its own coin slot. While START is held, A switches the frame rate display (in the top left corner of the picture) on or off. A has a rapid fire setting.
@@ -294,7 +319,9 @@ While a game is running, the settings menu also lists its DIP switches, as MAME 
 | Demo sounds | Off, On |
 | Continues | No, Yes |
 
-Saving a changed switch restarts the game. **DEFAULT** selects MAME's defaults. The choices are kept per version of the game, in a file per game in `/SAVES/CPS1` on the SD card. The flipped picture of a cocktail table, the freeze switch, the test mode and the switches MAME lists as unused or unknown are not offered.
+Every game also has a last row, **68000 speed**. *Fast*, the default, gives the 68000 a quarter more time a frame than the board gives it, so that the busiest scenes keep their full speed; *Arcade* gives it the board's time, as MAME does, and those scenes slow down as on the board. Measured with scripted play, Arcade slows Ghouls'n Ghosts down noticeably (about 5% of its frames), and Carrier Air Wing, Willow and Street Fighter II a little; the other games are as good as unchanged. The QSound games have no DIP switches. Their settings are in the game's EEPROM, and the row **Test menu** opens the game's own test menu: set it to *Open* and select SAVE, and the game shows its test menu, as with the test switch of the arcade cabinet. Its settings are under *SYSTEM CONFIGURATION* (Warriors of Fate) or its game's equivalent: the joystick chooses, button 1 selects, and *EXIT* restarts the game. The EEPROM is kept per version in `/SAVES/CPS1/<version>.EEP` on the SD card, written two seconds after the game changes it.
+
+Saving a changed switch or speed restarts the game. **DEFAULT** selects MAME's defaults and *Fast*. The choices are kept per version of the game, in a file per game in `/SAVES/CPS1` on the SD card. The flipped picture of a cocktail table, the freeze switch, the test mode of the other games and the switches MAME lists as unused or unknown are not offered.
 
 ***
 
@@ -345,7 +372,7 @@ hosttest/build.sh
 ## Credits and licence
 
 - pico-cps1, and the [pico_shared](https://github.com/PicoPlus-devel/pico_shared) framework it is built on: [Frank Hoedemakers](https://github.com/fhoedemakers), who also maintains the sister projects listed at the top of this README.
-- cps1 driver: the MAME project, by Paul Leaman. Z80 CPU core: Juergen Buchmueller. MSM6295: Mirko Buffoni and Aaron Giles. These parts are under the BSD-3-Clause licence.
+- cps1 driver: the MAME project, by Paul Leaman. Z80 CPU core: Juergen Buchmueller. MSM6295: Mirko Buffoni and Aaron Giles. QSound DSP (HLE): superctr and Valley Bell. Kabuki decryption: Nicola Salmoria. Serial EEPROM: Aaron Giles. These parts are under the BSD-3-Clause licence.
 - YM2151 emulation: MAME's `ym2151.cpp` (MAME 0.229), by Jarek Burczynski and Ernesto Corvi, by way of pico-system16 and pico-salamander; GPL-2.0-or-later.
 - 68000 CPU core: Musashi, by Karl Stenerud; MIT licence. By way of pico-robocop2, pico-robocop, pico-system16, pico-tmnt, pico-rastan and pico-salamander.
 - See [cps1/LICENSE](cps1/LICENSE) for which file comes from where.

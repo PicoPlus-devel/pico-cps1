@@ -394,6 +394,38 @@ static void drawFailedScreen(int set, const char *why)
     screenText(1, 27, "Press START to continue.", SCR_HI, SCR_BG);
 }
 
+// The screen while a set loads from the SD card (a few seconds): its title,
+// its version and a bar that the loader fills (cps_load_progress).
+#define LOAD_BAR_X0 60
+#define LOAD_BAR_X1 260
+#define LOAD_BAR_Y0 124
+#define LOAD_BAR_Y1 134
+
+static void drawLoadBar(uint32_t done, uint32_t total)
+{
+    const int inner = LOAD_BAR_X1 - LOAD_BAR_X0 - 4;
+    const int fill = LOAD_BAR_X0 + 2 + (total ? (int)((uint64_t)inner * (done < total ? done : total) / total) : 0);
+    for (int y = LOAD_BAR_Y0; y < LOAD_BAR_Y1; y++)
+    {
+        uint16_t *d = fbLine(y);
+        for (int x = LOAD_BAR_X0; x < LOAD_BAR_X1; x++)
+        {
+            const bool edge = y == LOAD_BAR_Y0 || y == LOAD_BAR_Y1 - 1 || x == LOAD_BAR_X0 || x == LOAD_BAR_X1 - 1;
+            const bool gap = y == LOAD_BAR_Y0 + 1 || y == LOAD_BAR_Y1 - 2 || x == LOAD_BAR_X0 + 1 || x == LOAD_BAR_X1 - 2;
+            d[x] = edge ? SCR_FG : (!gap && x < fill) ? SCR_HI : SCR_BG;
+        }
+    }
+}
+
+static void drawLoadingScreen(int set)
+{
+    screenClear(SCR_BG);
+    screenText(-1, 11, cps_sets[set].title, SCR_FILE, SCR_BG);
+    screenText(-1, 13, cps_sets[set].variant_name[available[set]], SCR_FG, SCR_BG);
+    drawLoadBar(0, 1);
+    screenText(-1, 18, "Loading...", SCR_FG, SCR_BG);
+}
+
 // ---------------------------------------------------------------------------
 // The set menu, when both sets are on the card (from pico-salamander).
 // ---------------------------------------------------------------------------
@@ -455,10 +487,31 @@ static void writeLastSet(int set)
 static const uint16_t *const carouselPics[] = {CAROUSEL_ART_TABLE(CAROUSEL_PIC)};
 static_assert(sizeof(carouselPics) / sizeof(carouselPics[0]) == CPS_SET_COUNT, "a picture per set");
 
-static bool carouselListed(int s) { return available[s] >= 0; }
-static const uint16_t *carouselPicture(int s) { return carouselPics[s]; }
-static const char *carouselTitle(int s) { return cps_sets[s].title; }
-static const char *carouselSubtitle(int s) { return cps_sets[s].variant_name[available[s]]; }
+// The carousel's order: the sets by title, A to Z (cps_sets is in the order
+// the games were added). carouselOrder[k]: the set at place k;
+// carouselPlace[set]: its place.
+static uint8_t carouselOrder[CPS_SET_COUNT], carouselPlace[CPS_SET_COUNT];
+
+static void sortCarousel()
+{
+    for (int s = 0; s < CPS_SET_COUNT; s++)
+        carouselOrder[s] = (uint8_t)s;
+    for (int i = 1; i < CPS_SET_COUNT; i++) // insertion sort: 29 titles
+        for (int j = i; j > 0 && strcasecmp(cps_sets[carouselOrder[j - 1]].title, cps_sets[carouselOrder[j]].title) > 0;
+             j--)
+        {
+            const uint8_t t = carouselOrder[j];
+            carouselOrder[j] = carouselOrder[j - 1];
+            carouselOrder[j - 1] = t;
+        }
+    for (int k = 0; k < CPS_SET_COUNT; k++)
+        carouselPlace[carouselOrder[k]] = (uint8_t)k;
+}
+
+static bool carouselListed(int k) { return available[carouselOrder[k]] >= 0; }
+static const uint16_t *carouselPicture(int k) { return carouselPics[carouselOrder[k]]; }
+static const char *carouselTitle(int k) { return cps_sets[carouselOrder[k]].title; }
+static const char *carouselSubtitle(int k) { return cps_sets[carouselOrder[k]].variant_name[available[carouselOrder[k]]]; }
 
 static const CarouselPort carousel = {"picoCPS1", CPS_SET_COUNT, CHOOSER_TIMEOUT_FRAMES, carouselListed,
                                       carouselPicture, carouselTitle, carouselSubtitle, fbLine};
@@ -627,8 +680,10 @@ static void probeSets()
 // The DIP switches: rows of the settings menu while a set runs
 // (menuSetEmulatorOptions in menu.h), kept in a file per set,
 // GAMESAVEDIR/CPS1/<folder>.DIP, with a line per variant,
-// "ghouls=ff fd ff": DSWA, DSWB and DSWC, in hex. Saving a change restarts the game,
-// which then sees the switches from its start.
+// "ghouls=ff fd ff": DSWA, DSWB and DSWC, in hex, and the 68000's speed
+// for the set, "speed=arcade" or "speed=fast" (cps_set_fast_cpu; the last
+// row). Saving a change restarts the game, which then sees the switches
+// from its start.
 // ---------------------------------------------------------------------------
 static void dipPath(char *buf, size_t n, int set)
 {
@@ -644,10 +699,12 @@ static int ndips = 0;
 static int menuDips = 0;
 static uint8_t dipPorts[CPS_DIP_PORTS];
 static bool dipsChanged = false;
+static bool cpuFast = true; // the 68000's speed of the running set (the default: fast)
 static MenuEmulatorOption dipOptions[MENU_MAX_EMULATOR_OPTIONS];
 
-// What the file holds per variant of the set; have[v]: it holds variant v.
-static void readDipFile(int set, uint8_t ports[][CPS_DIP_PORTS], bool *have)
+// What the file holds per variant of the set; have[v]: it holds variant v;
+// *fast: its speed line (1 fast, 0 arcade), untouched without one.
+static void readDipFile(int set, uint8_t ports[][CPS_DIP_PORTS], bool *have, bool *fast = nullptr)
 {
     if (!sdOk)
         return;
@@ -670,6 +727,12 @@ static void readDipFile(int set, uint8_t ports[][CPS_DIP_PORTS], bool *have)
         if (!p)
             continue;
         *p++ = 0;
+        if (!strcmp(line, "speed"))
+        {
+            if (fast)
+                *fast = strcmp(p, "arcade") != 0;
+            continue;
+        }
         for (int v = 0; v < cps_sets[set].nvariants; v++)
         {
             if (strcmp(line, cps_sets[set].variant_set[v]))
@@ -723,6 +786,9 @@ static void saveDips()
             UINT bw;
             f_write(fil, line, n, &bw);
         }
+        const char *speed = cpuFast ? "speed=fast\n" : "speed=arcade\n";
+        UINT bw;
+        f_write(fil, speed, strlen(speed), &bw);
         f_close(fil);
     }
     Frens::f_free(fil);
@@ -744,7 +810,104 @@ static void dipSet(int choice)
     cps_dip_select(&dips[K], dipPorts, choice);
     if (dipPorts[dips[K].port] != was)
         dipsChanged = true;
-    if (K == menuDips - 1 && dipsChanged)
+    // the file is written by the last row, the 68000's speed (speedSet)
+}
+
+// ---------------------------------------------------------------------------
+// The QSound games' EEPROM: their settings, which they change in their own
+// test menu (the settings menu's Test menu row holds the test switch for a
+// second). GAMESAVEDIR/CPS1/<version>.EEP, its 128 bytes: read when the game
+// starts, written two seconds after the game last changed it, and before the
+// settings menu opens (which can return to pico-bootLoader).
+// ---------------------------------------------------------------------------
+static int eepromSaveIn = 0; // frames to the write, or 0
+static int testHold = 0;     // frames the test switch is still held
+static bool testRequested = false;
+
+static void eepromPath(char *buf, size_t n, int set)
+{
+    snprintf(buf, n, SAVEDIR "/%s.EEP", cps_sets[set].variant_set[available[set]]);
+}
+
+static void loadEeprom(int set)
+{
+    uint8_t *cells = cps_eeprom(nullptr);
+    eepromSaveIn = 0;
+    testHold = 0;
+    if (!cells || !sdOk)
+        return;
+    char path[48];
+    eepromPath(path, sizeof(path), set);
+    FIL *fil = (FIL *)Frens::f_malloc(sizeof(FIL));
+    if (fil && f_open(fil, path, FA_READ) == FR_OK)
+    {
+        uint8_t buf[CPS_EEPROM_BYTES];
+        UINT n = 0;
+        if (f_read(fil, buf, sizeof(buf), &n) == FR_OK && n == sizeof(buf))
+            memcpy(cells, buf, sizeof(buf)); // else the chip as erased: the game writes its defaults
+        f_close(fil);
+    }
+    Frens::f_free(fil);
+    int changed;
+    cps_eeprom(&changed); // loading is not a change
+}
+
+static void saveEeprom()
+{
+    eepromSaveIn = 0;
+    const uint8_t *cells = cps_eeprom(nullptr);
+    if (!cells || !sdOk || running < 0)
+        return;
+    char path[48];
+    eepromPath(path, sizeof(path), running);
+    f_mkdir(GAMESAVEDIR);
+    f_mkdir(SAVEDIR);
+    FIL *fil = (FIL *)Frens::f_malloc(sizeof(FIL));
+    if (fil && f_open(fil, path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK)
+    {
+        UINT bw;
+        f_write(fil, cells, CPS_EEPROM_BYTES, &bw);
+        f_close(fil);
+        printf("EEPROM saved: %s\n", path);
+    }
+    Frens::f_free(fil);
+}
+
+// Once a frame of a running game.
+static void eepromFrame()
+{
+    int changed;
+    if (cps_eeprom(&changed) && changed)
+        eepromSaveIn = 120;
+    else if (eepromSaveIn && --eepromSaveIn == 0)
+        saveEeprom();
+}
+
+static const char *const testNames[] = {"No", "Open"};
+static int testGet()
+{
+    return 0;
+}
+static void testSet(int choice)
+{
+    if (choice == 1)
+        testRequested = true;
+}
+
+// The row after the DIP switches: the 68000's speed (cps_set_fast_cpu).
+static const char *const speedNames[] = {"Arcade", "Fast"};
+static int speedGet()
+{
+    return cpuFast ? 1 : 0;
+}
+static void speedSet(int choice)
+{
+    if ((choice == 1) != cpuFast)
+    {
+        cpuFast = choice == 1;
+        dipsChanged = true;
+    }
+    if (dipsChanged)
         saveDips();
 }
 
@@ -775,7 +938,9 @@ static void startDips(int set, int variant)
     uint8_t saved[CPS_MAX_VARIANTS][CPS_DIP_PORTS];
     bool have[CPS_MAX_VARIANTS] = {};
     readDipFile(set, saved, have);
-    menuDips = ndips < MENU_MAX_EMULATOR_OPTIONS ? ndips : MENU_MAX_EMULATOR_OPTIONS;
+    // the switches' rows, then the speed's (tools/mkcps1.py keeps a set to 11
+    // switches)
+    menuDips = ndips < MENU_MAX_EMULATOR_OPTIONS - 1 ? ndips : MENU_MAX_EMULATOR_OPTIONS - 1;
     for (int k = 0; k < ndips; k++)
     {
         const int choice = have[variant] ? cps_dip_choice(&dips[k], saved[variant]) : -1;
@@ -785,8 +950,22 @@ static void startDips(int set, int variant)
             dipOptions[k] = {dips[k].label, dips[k].help, dips[k].count, dips[k].names,
                              cps_dip_choice(&dips[k], defaults), dipGets[k], dipSets[k]};
     }
-    menuSetEmulatorOptions(dipOptions, menuDips);
+    dipOptions[menuDips] = {"68000 speed", "68000 speed. Saving restarts game", 2, speedNames, 1, speedGet, speedSet};
+    int rows = menuDips + 1;
+    if (cps_eeprom(nullptr) && rows < MENU_MAX_EMULATOR_OPTIONS)
+        dipOptions[rows++] = {"Test menu", "The game's own settings (EEPROM)", 2, testNames, 0, testGet, testSet};
+    menuSetEmulatorOptions(dipOptions, rows);
     cps_set_dips(dipPorts);
+}
+
+// The set's 68000 speed as its file keeps it (fast without a line).
+static bool readSpeed(int set)
+{
+    uint8_t ports[CPS_MAX_VARIANTS][CPS_DIP_PORTS];
+    bool have[CPS_MAX_VARIANTS] = {};
+    bool fast = true;
+    readDipFile(set, ports, have, &fast);
+    return fast;
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,6 +1236,7 @@ static void startSet(int set)
     uint32_t sizes[CPS_P_COUNT];
     const uint64_t t0 = Frens::time_us();
     waitSound(); // the sound board is not running on core1 while it is set up
+    drawLoadingScreen(set); // at once: the load takes some seconds
     freePsramParts();
 
     // the part that goes into flash, if the set does not fit PSRAM
@@ -1088,7 +1268,9 @@ static void startSet(int set)
         }
     }
     const unsigned mask = inFlash >= 0 ? all & ~(1u << inFlash) : all;
+    cps_load_progress = drawLoadBar;
     const cps_files_t got = cps_load_parts((cps_set_id_t)set, v, &romIo, dir, psramAlloc, psramFree, mask, parts, sizes);
+    cps_load_progress = nullptr;
     if (got != cps_parts_files((cps_set_id_t)set, v, mask))
     {
         drawFailedScreen(set, "Its files could not be read.");
@@ -1104,7 +1286,10 @@ static void startSet(int set)
         printf("%s: its %s from flash\n", cps_sets[set].title, inFlash == CPS_P_MAIN ? "program" : "graphics");
     }
     arenaUsed = 0;
+    cpuFast = readSpeed(set);
+    cps_set_fast_cpu(cpuFast);
     cps_start((cps_set_id_t)set, v, parts, sizes, fastAlloc, psramAlloc);
+    loadEeprom(set);
     startDips(set, v);
     cps_sound_reset();
     cps_render_begin();
@@ -1145,7 +1330,7 @@ static void enterChooser()
                 sel = s;
     cps_pads_reset(&pads);
     screenClear(SCR_BG);
-    carouselBegin(carousel, sel);
+    carouselBegin(carousel, carouselPlace[sel]);
     state = State::Chooser;
 }
 
@@ -1177,7 +1362,7 @@ static void enterSets()
                 {
                     printf("Attract mode: set %d\n", s);
                     enterChooser();
-                    carouselAttract(carousel, s);
+                    carouselAttract(carousel, carouselPlace[s]);
                     return;
                 }
         }
@@ -1390,7 +1575,9 @@ static void __not_in_flash_func(pushHdmiDue)()
 // ---------------------------------------------------------------------------
 #define SOUND_SLOTS 3
 static bool soundOnCore1 = false;
-static cps_event_t core1Events[SOUND_SLOTS][CPS_MAX_EVENTS];
+// the slots' events in PSRAM (the QSound board's are many: CPS_MAX_EVENTS),
+// allocated at boot with the core's lasting memory
+static cps_event_t *core1Events[SOUND_SLOTS];
 static int core1Nevents[SOUND_SLOTS];
 static int16_t core1Audio[SOUND_SLOTS][2 * SAMPLES_PER_FRAME];
 static volatile uint32_t soundPosted = 0, soundDone = 0;
@@ -2405,6 +2592,8 @@ static void processPerFrame()
     if (showSettings)
     {
         showSettings = false;
+        if (eepromSaveIn)
+            saveEeprom(); // the menu can return to pico-bootLoader
         waitSound(); // core1 idle: Reset Game resets the sound board from here
         audioPending = false;
         g_settings_visibility =
@@ -2432,7 +2621,15 @@ static void processPerFrame()
             const bool newDips = dipsChanged;
             dipsChanged = false;
             if (newDips)
+            {
                 cps_set_dips(dipPorts);
+                cps_set_fast_cpu(cpuFast); // the 68000's speed too: reset below
+            }
+            if (testRequested)
+            {
+                testRequested = false;
+                testHold = 60; // a second: the game opens its test menu
+            }
             if (rval == 3 && navailable > 1) // Quit game: back to the set menu
                 enterChooser();
             else if (rval == 5 || newDips) // Reset Game, or the DIP switches changed
@@ -2471,7 +2668,10 @@ static void processPerFrame()
         xip_ctrl_hw->ctr_acc = 0;
         xip_ctrl_hw->ctr_hit = 0;
 #endif
-        cps_run_frame(in);
+        cps_run_frame(testHold > 0 ? in | CPS_IN_TEST : in);
+        if (testHold > 0)
+            testHold--;
+        eepromFrame();
 #if CPS_FRAME_STATS
         {
             const uint32_t a = xip_ctrl_hw->ctr_acc, h = xip_ctrl_hw->ctr_hit;
@@ -2530,7 +2730,8 @@ static void processPerFrame()
         memset(audioBuf, 0, sizeof(audioBuf));
         if (!soundOnCore1)
             audioPending = true;
-        const int set = carouselFrame(carousel, carouselButtons(p1));
+        const int place = carouselFrame(carousel, carouselButtons(p1));
+        const int set = place >= 0 ? carouselOrder[place] : -1;
         if (set >= 0)
         {
             startSet(set);
@@ -2627,7 +2828,11 @@ int main()
     // one piece
     if (Frens::isPsramEnabled() && !cps_reserve(psramAlloc))
         printf("PSRAM: the graphics RAM could not be had\n");
+    for (int i = 0; i < SOUND_SLOTS && Frens::isPsramEnabled(); i++)
+        if (!(core1Events[i] = (cps_event_t *)psramAlloc(CPS_EVENTS_BYTES)))
+            soundOnCore1 = false; // no PSRAM to spare: no game will start either
     openFlashPart();
+    sortCarousel();
     probeSets();
     // started again after copying a set's data into flash: that set at once
     const int restartSet = takeRestartStart();

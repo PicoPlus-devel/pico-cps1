@@ -20,6 +20,11 @@ static const cps_cpsb_t cpsb_CPS_B_21_BT4 = {-1, -1, 6, 4, 2, 0, 30, 28, 26, 40,
 static const cps_cpsb_t cpsb_CPS_B_12 = {32, 1026, -1, -1, -1, -1, -1, -1, -1, 44, {42, 40, 38, 36}, 34, {0x02, 0x04, 0x08, 0x00, 0x00}};
 static const cps_cpsb_t cpsb_CPS_B_21_BT5 = {50, -1, 14, 12, 10, 8, 30, 28, 26, 32, {46, 44, 42, 40}, 48, {0x20, 0x04, 0x02, 0x00, 0x00}};
 static const cps_cpsb_t cpsb_CPS_B_17 = {8, 1031, -1, -1, -1, -1, -1, -1, -1, 20, {18, 16, 14, 12}, 10, {0x08, 0x14, 0x02, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_21_QS1 = {-1, -1, -1, -1, -1, -1, -1, -1, -1, 34, {36, 38, 40, 42}, 44, {0x10, 0x08, 0x04, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_21_QS2 = {-1, -1, -1, -1, -1, -1, -1, 46, 32, 10, {12, 14, 0, 2}, 4, {0x16, 0x16, 0x16, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_21_QS3 = {14, 3072, -1, -1, -1, -1, 44, -1, -1, 18, {20, 22, 8, 10}, 12, {0x04, 0x02, 0x20, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_21_QS4 = {46, 3073, -1, -1, -1, -1, 28, 30, 8, 22, {0, 2, 40, 42}, 44, {0x04, 0x08, 0x10, 0x00, 0x00}};
+static const cps_cpsb_t cpsb_CPS_B_21_QS5 = {30, 3074, -1, -1, -1, -1, 12, -1, -1, 42, {44, 46, 48, 50}, 28, {0x04, 0x08, 0x10, 0x00, 0x00}};
 
 static const cps_range_t mapper_DM620_ranges[] = {
     {0x08, 0x08000, 0x0bfff, 1},
@@ -312,6 +317,27 @@ static const cps_range_t mapper_SFZ63B_ranges[] = {
     {0x0f, 0x18000, 0x1ffff, 3},
 };
 static const cps_mapper_t mapper_SFZ63B = {{0x8000, 0x8000, 0x8000, 0x8000}, mapper_SFZ63B_ranges, 4};
+static const cps_range_t mapper_TK263B_ranges[] = {
+    {0x0f, 0x00000, 0x07fff, 0},
+    {0x0f, 0x08000, 0x0ffff, 1},
+};
+static const cps_mapper_t mapper_TK263B = {{0x8000, 0x8000, 0x0, 0x0}, mapper_TK263B_ranges, 2};
+static const cps_range_t mapper_CD63B_ranges[] = {
+    {0x0f, 0x00000, 0x07fff, 0},
+    {0x0f, 0x08000, 0x0ffff, 1},
+};
+static const cps_mapper_t mapper_CD63B = {{0x8000, 0x8000, 0x0, 0x0}, mapper_CD63B_ranges, 2};
+static const cps_range_t mapper_PS63B_ranges[] = {
+    {0x0f, 0x00000, 0x07fff, 0},
+    {0x0f, 0x08000, 0x0ffff, 1},
+};
+static const cps_mapper_t mapper_PS63B = {{0x8000, 0x8000, 0x0, 0x0}, mapper_PS63B_ranges, 2};
+static const cps_range_t mapper_MB63B_ranges[] = {
+    {0x0f, 0x00000, 0x07fff, 0},
+    {0x0f, 0x08000, 0x0ffff, 1},
+    {0x0f, 0x10000, 0x17fff, 2},
+};
+static const cps_mapper_t mapper_MB63B = {{0x8000, 0x8000, 0x8000, 0x0}, mapper_MB63B_ranges, 3};
 
 /* the DIP switches' choices: names and values */
 static const char *const dipn_0[] = {"4 coins, 1 credit", "3 coins, 1 credit", "2 coins, 1 credit", "1 coin, 1 credit", "1 coin, 2 credits", "1 coin, 3 credits", "1 coin, 4 credits", "1 coin, 6 credits"};
@@ -686,6 +712,16 @@ static const cps_dip_t dips_rockmanj[] = {
 };
 static const cps_dip_t dips_sfzch[] = {
 };
+static const cps_dip_t dips_wof[] = {
+};
+static const cps_dip_t dips_dino[] = {
+};
+static const cps_dip_t dips_punisher[] = {
+};
+static const cps_dip_t dips_slammast[] = {
+};
+static const cps_dip_t dips_wofch[] = {
+};
 
 static const cps_romfile_t files_ghouls[] = {
     {"dme_29.10h", 0x166a58a2, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V0},
@@ -752,13 +788,13 @@ static const cps_romfile_t files_ghouls[] = {
 }; /* 61 files */
 static const cps_hw_t hw_ghouls[] = {
     /* ghouls: Ghouls'n Ghosts (World) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_DM620, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_DM620, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000, 0, 0},
     /* ghoulsu: Ghouls'n Ghosts (USA) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_DM620, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_DM620, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000, 0, 0},
     /* daimakai: Daimakaimura (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_DM22A, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_DM22A, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000, 0, 0},
     /* daimakair: Daimakaimura (Japan Resale Ver.) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_DAM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_DAM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, (1u << CPS_R_OKI), 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_ghouls[] = {
     {dips_ghouls, 8, {0xff, 0xfd, 0xff}},
@@ -833,13 +869,13 @@ static const cps_romfile_t files_strider[] = {
 }; /* 62 files */
 static const cps_hw_t hw_strider[] = {
     /* strider: Strider (USA, B-Board 89624B-2) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
     /* striderua: Strider (USA, B-Board 89624B-3) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
     /* striderj: Strider Hiryu (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_ST22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_ST22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
     /* striderjr: Strider Hiryu (Japan Resale Ver.) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_ST24M1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_strider[] = {
     {dips_strider, 10, {0xff, 0x8d, 0xff}},
@@ -903,13 +939,13 @@ static const cps_romfile_t files_forgottn[] = {
 }; /* 51 files */
 static const cps_hw_t hw_forgottn[] = {
     /* forgottn: Forgotten Worlds (World, newer) (forgottn, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_LW621, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000},
+    {10000000, &cpsb_CPS_B_01, &mapper_LW621, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000, 0, 0},
     /* forgottnu: Forgotten Worlds (USA, B-Board 88621B-2, Rev. C) (forgottn, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_LW621, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000},
+    {10000000, &cpsb_CPS_B_01, &mapper_LW621, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000, 0, 0},
     /* lostwrld: Lost Worlds (Japan) (forgottn, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_LWCHR, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000},
+    {10000000, &cpsb_CPS_B_01, &mapper_LWCHR, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000, 0, 0},
     /* forgottnj: Forgotten Worlds (Japan) (English prototype) (forgottn, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_LWCHR, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000},
+    {10000000, &cpsb_CPS_B_01, &mapper_LWCHR, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x200000, 0, 0},
 };
 static const cps_variant_dips_t vdips_forgottn[] = {
     {dips_forgottn, 4, {0xff, 0xfc, 0xff}},
@@ -982,11 +1018,11 @@ static const cps_romfile_t files_dynwar[] = {
 }; /* 60 files */
 static const cps_hw_t hw_dynwar[] = {
     /* dynwar: Dynasty Wars (USA, B-Board 89624B-?) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_02, &mapper_TK24B1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_02, &mapper_TK24B1, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* dynwarj: Tenchi wo Kurau (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_02, &mapper_TK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_02, &mapper_TK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* dynwarjr: Tenchi wo Kurau (Japan Resale Ver.) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_TK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_TK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_dynwar[] = {
     {dips_dynwar, 7, {0xff, 0xff, 0xff}},
@@ -1045,13 +1081,13 @@ static const cps_romfile_t files_willow[] = {
 }; /* 47 files */
 static const cps_hw_t hw_willow[] = {
     /* willow: Willow (World) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* willowu: Willow (USA) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* willowuo: Willow (USA Old Ver.) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_03, &mapper_WL24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* willowj: Willow (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_03, &mapper_WL22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_03, &mapper_WL22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_willow[] = {
     {dips_willow, 10, {0xff, 0xff, 0xfa}},
@@ -1100,11 +1136,11 @@ static const cps_romfile_t files_unsquad[] = {
 }; /* 36 files */
 static const cps_hw_t hw_unsquad[] = {
     /* unsquad: U.N. Squadron (USA) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_11, &mapper_AR24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_11, &mapper_AR24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* area88: Area 88 (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_11, &mapper_AR22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_11, &mapper_AR22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* area88r: Area 88 (Japan Resale Ver.) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_ARA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_ARA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_unsquad[] = {
     {dips_unsquad, 7, {0xff, 0xfc, 0x9f}},
@@ -1158,17 +1194,17 @@ static const cps_romfile_t files_ffight[] = {
 }; /* 42 files */
 static const cps_hw_t hw_ffight[] = {
     /* ffight: Final Fight (World, set 1) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* ffighta: Final Fight (World, set 2) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* ffightu: Final Fight (USA, set 1) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* ffightu1: Final Fight (USA, set 2) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_04, &mapper_S224B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* ffightj: Final Fight (Japan) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_04, &mapper_S222B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_04, &mapper_S222B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* ffightj1: Final Fight (Japan 900112) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_01, &mapper_S222B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_01, &mapper_S222B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_ffight[] = {
     {dips_ffight, 10, {0xff, 0xf4, 0x9f}},
@@ -1227,13 +1263,13 @@ static const cps_romfile_t files_msword[] = {
 }; /* 44 files */
 static const cps_hw_t hw_msword[] = {
     /* msword: Magic Sword: Heroic Fantasy (World 900725) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mswordr1: Magic Sword: Heroic Fantasy (World 900623) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mswordu: Magic Sword: Heroic Fantasy (USA 900725) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_13, &mapper_MS24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mswordj: Magic Sword: Heroic Fantasy (Japan 900623) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_13, &mapper_MS22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_13, &mapper_MS22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_msword[] = {
     {dips_msword, 10, {0xff, 0xbc, 0x9f}},
@@ -1282,9 +1318,9 @@ static const cps_romfile_t files_mtwins[] = {
 }; /* 36 files */
 static const cps_hw_t hw_mtwins[] = {
     /* mtwins: Mega Twins (World 900619) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_14, &mapper_CK24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_14, &mapper_CK24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* chikij: Chiki Chiki Boys (Japan 900619) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_14, &mapper_CK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_14, &mapper_CK22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_mtwins[] = {
     {dips_mtwins, 7, {0xff, 0xdc, 0x9f}},
@@ -1336,11 +1372,11 @@ static const cps_romfile_t files_nemo[] = {
 }; /* 41 files */
 static const cps_hw_t hw_nemo[] = {
     /* nemo: Nemo (World 901130) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* nemor1: Nemo (World 901109) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* nemoj: Nemo (Japan 901120, 88622B-3 ROM board) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_15, &mapper_NM24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_nemo[] = {
     {dips_nemo, 9, {0xff, 0xfc, 0x9f}},
@@ -1409,11 +1445,11 @@ static const cps_romfile_t files_cawing[] = {
 }; /* 57 files */
 static const cps_hw_t hw_cawing[] = {
     /* cawing: Carrier Air Wing (World 901012) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_16, &mapper_CA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_16, &mapper_CA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* cawingu: Carrier Air Wing (USA 901130) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_05, &mapper_CA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_05, &mapper_CA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* cawingj: U.S. Navy (Japan 901012) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_16, &mapper_CA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_16, &mapper_CA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_cawing[] = {
     {dips_cawing, 8, {0xff, 0xfc, 0x9f}},
@@ -1488,11 +1524,11 @@ static const cps_romfile_t files_3wonders[] = {
 }; /* 63 files */
 static const cps_hw_t hw_3wonders[] = {
     /* 3wonders: Three Wonders (World 910520) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* 3wondersu: Three Wonders (USA 910520) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* wonder3: Wonder 3 (Japan 910520) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT1, &mapper_RT22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_3wonders[] = {
     {dips_3wonders, 11, {0xff, 0x9a, 0x99}},
@@ -1530,11 +1566,11 @@ static const cps_romfile_t files_kod[] = {
 }; /* 26 files */
 static const cps_hw_t hw_kod[] = {
     /* kod: The King of Dragons (World 910805) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* kodu: The King of Dragons (USA 910910) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* kodj: The King of Dragons (Japan 910805, B-Board 90629B-3) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT2, &mapper_KD29B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_kod[] = {
     {dips_kod, 10, {0xff, 0xfc, 0x9f}},
@@ -1570,13 +1606,13 @@ static const cps_romfile_t files_captcomm[] = {
 }; /* 24 files */
 static const cps_hw_t hw_captcomm[] = {
     /* captcomm: Captain Commando (World 911202) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* captcommr1: Captain Commando (World 911014) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* captcommu: Captain Commando (USA 910928) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* captcommj: Captain Commando (Japan 911202) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT3, &mapper_CC63B, 0x36, 0x38, 0x34, 0x00, {[CPS_R_MAIN] = 0x140000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_captcomm[] = {
     {dips_captcomm, 9, {0xff, 0xf4, 0x9f}},
@@ -1604,11 +1640,11 @@ static const cps_romfile_t files_knights[] = {
 }; /* 15 files */
 static const cps_hw_t hw_knights[] = {
     /* knights: Knights of the Round (World 911127) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* knightsu: Knights of the Round (USA 911127) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* knightsj: Knights of the Round (Japan 911127, B-Board 91634B-2) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_21_BT4, &mapper_KR63B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_knights[] = {
     {dips_knights, 10, {0xff, 0xfc, 0x9f}},
@@ -1664,13 +1700,13 @@ static const cps_romfile_t files_1941[] = {
 }; /* 44 files */
 static const cps_hw_t hw_1941[] = {
     /* 1941: 1941: Counter Attack (World 900227) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* 1941r1: 1941: Counter Attack (World) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* 1941u: 1941: Counter Attack (USA 900227) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_05, &mapper_YI24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* 1941j: 1941: Counter Attack (Japan) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_05, &mapper_YI22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_05, &mapper_YI22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_1941[] = {
     {dips_1941, 10, {0xff, 0xfc, 0x9f}},
@@ -1729,13 +1765,13 @@ static const cps_romfile_t files_mercs[] = {
 }; /* 46 files */
 static const cps_hw_t hw_mercs[] = {
     /* mercs: Mercs (World 900302) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mercsu: Mercs (USA 900608) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mercsur1: Mercs (USA 900302) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* mercsj: Senjou no Ookami II (Japan 900302) (cps1_10MHz, ROT270) */
-    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_12, &mapper_O224B, 0x36, 0x00, 0x34, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x300000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_mercs[] = {
     {dips_mercs, 7, {0xff, 0xfc, 0x9f}},
@@ -1799,15 +1835,15 @@ static const cps_romfile_t files_varth[] = {
 }; /* 51 files */
 static const cps_hw_t hw_varth[] = {
     /* varth: Varth: Operation Thunderstorm (World 920714) (cps1_12MHz, ROT270) */
-    {12000000, &cpsb_CPS_B_04, &mapper_VA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_04, &mapper_VA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* varthr1: Varth: Operation Thunderstorm (World 920612) (cps1_12MHz, ROT270) */
-    {12000000, &cpsb_CPS_B_04, &mapper_VA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_04, &mapper_VA24B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* varthu: Varth: Operation Thunderstorm (USA 920612) (cps1_12MHz, ROT270) */
-    {12000000, &cpsb_CPS_B_04, &mapper_VA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_04, &mapper_VA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* varthj: Varth: Operation Thunderstorm (Japan 920714) (cps1_12MHz, ROT270) */
-    {12000000, &cpsb_CPS_B_21_BT5, &mapper_VA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_BT5, &mapper_VA22B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* varthjr: Varth: Operation Thunderstorm (Japan Resale Ver. 920714) (cps1_12MHz, ROT270) */
-    {12000000, &cpsb_CPS_B_21_BT5, &mapper_VA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_BT5, &mapper_VA63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x200000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_varth[] = {
     {dips_varth, 9, {0xff, 0xf4, 0x9f}},
@@ -1863,15 +1899,15 @@ static const cps_romfile_t files_sf2[] = {
 }; /* 42 files */
 static const cps_hw_t hw_sf2[] = {
     /* sf2: Street Fighter II: The World Warrior (World 910522) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_11, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_11, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2um: Street Fighter II: The World Warrior (USA 920312) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2ub: Street Fighter II: The World Warrior (USA 910214) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2j: Street Fighter II: The World Warrior (Japan 911210, CPS-B-13) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_13, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_13, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2jl: Street Fighter II: The World Warrior (Japan 920312) (cps1_10MHz, ROT0) */
-    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {10000000, &cpsb_CPS_B_17, &mapper_STF29, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_sf2[] = {
     {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
@@ -1912,17 +1948,17 @@ static const cps_romfile_t files_sf2ce[] = {
 }; /* 27 files */
 static const cps_hw_t hw_sf2ce[] = {
     /* sf2ce: Street Fighter II': Champion Edition (World 920513) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2ceea: Street Fighter II': Champion Edition (World 920313) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2ceub: Street Fighter II': Champion Edition (USA 920513) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2ceuc: Street Fighter II': Champion Edition (USA 920803) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2cejb: Street Fighter II': Champion Edition (Japan 920513) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2cejc: Street Fighter II': Champion Edition (Japan 920803) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_sf2ce[] = {
     {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
@@ -1961,11 +1997,11 @@ static const cps_romfile_t files_sf2hf[] = {
 }; /* 24 files */
 static const cps_hw_t hw_sf2hf[] = {
     /* sf2hf: Street Fighter II': Hyper Fighting (World 921209) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2hfu: Street Fighter II': Hyper Fighting (USA 921209) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* sf2hfj: Street Fighter II' Turbo: Hyper Fighting (Japan 921209) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_S9263B, 0x36, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_sf2hf[] = {
     {dips_sf2, 7, {0xff, 0xfc, 0x9f}},
@@ -2004,11 +2040,11 @@ static const cps_romfile_t files_megaman[] = {
 }; /* 27 files */
 static const cps_hw_t hw_megaman[] = {
     /* megaman: Mega Man: The Power Battle (CPS1, USA 951006) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* megamana: Mega Man: The Power Battle (CPS1, Asia 951006) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
     /* rockmanj: Rockman: The Power Battle (CPS1, Japan 950922) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_RCM63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x28000, [CPS_R_OKI] = 0x40000}, 0, 0, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_megaman[] = {
     {dips_megaman, 7, {0xff, 0xfe, 0xff}},
@@ -2045,16 +2081,299 @@ static const cps_romfile_t files_sfzch[] = {
 }; /* 25 files */
 static const cps_hw_t hw_sfzch[] = {
     /* sfzch: Street Fighter Zero (CPS Changer, Japan 951020) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
     /* sfach: Street Fighter Alpha: Warriors' Dreams (CPS Changer, Publicity USA 950727) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
     /* sfzbch: Street Fighter Zero (CPS Changer, Brazil 950727) (cps1_12MHz, ROT0) */
-    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000},
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_SFZ63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x800000, [CPS_R_AUDIO] = 0x18000, [CPS_R_OKI] = 0x40000}, 0, 1, 0x000000, 0, 0},
 };
 static const cps_variant_dips_t vdips_sfzch[] = {
     {dips_sfzch, 0, {0xff, 0xff, 0xff}},
     {dips_sfzch, 0, {0xff, 0xff, 0xff}},
     {dips_sfzch, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_wof[] = {
+    {"tk2-1m.3a", 0x0d9cb9bf, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"tk2-3m.5a", 0x45227027, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"tk2-2m.4a", 0xc5ca2460, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"tk2-4m.6a", 0xe349551c, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"tk2_qa.5k", 0xc9183a0d, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"tk2-q1.1k", 0x611268cf, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"tk2-q2.2k", 0x20f55ca9, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"tk2-q3.3k", 0xbfcf6f52, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"tk2-q4.4k", 0x36642e88, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+    {"tk2e_23c.8f", 0x0d708505, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V0},
+    {"tk2e_22c.7f", 0x608c17e3, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V0},
+    {"tk2-5m.7a", 0x291f0f0b, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, V0 | V1 | V2 | V3},
+    {"tk2-7m.9a", 0x3edeb949, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, V0 | V1 | V2 | V3},
+    {"tk2-6m.8a", 0x1abd14d6, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, V0 | V1 | V2 | V3},
+    {"tk2-8m.10a", 0xb27948e3, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, V0 | V1 | V2 | V3},
+    {"tk2e_23b.8f", 0x11fb2ed1, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V1},
+    {"tk2e_22b.7f", 0x479b3f24, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V1},
+    {"tk2u_23c.8f", 0x29b89c12, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V2},
+    {"tk2u_22c.7f", 0xf5af4774, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V2},
+    {"tk2a_23c.8f", 0x2e024628, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V3},
+    {"tk2a_22c.7f", 0x900ad4cd, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V3},
+    {"tk2j_23c.8f", 0x9b215a68, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V4},
+    {"tk2j_22c.7f", 0xb74b09ac, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V4},
+    {"tk2_05.7a", 0xe4a44d53, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, V4},
+    {"tk2_06.8a", 0x58066ba8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, V4},
+    {"tk2_07.9a", 0xd706568e, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, V4},
+    {"tk2_08.10a", 0xd4a19a02, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, V4},
+}; /* 28 files */
+static const cps_hw_t hw_wof[] = {
+    /* wof: Warriors of Fate (World 921031) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS1, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+    /* wofr1: Warriors of Fate (World 921002) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+    /* wofu: Warriors of Fate (USA 921031) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS1, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+    /* wofa: Sangokushi II (Asia 921005) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+    /* wofj: Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS1, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+};
+static const cps_variant_dips_t vdips_wof[] = {
+    {dips_wof, 0, {0xff, 0xff, 0xff}},
+    {dips_wof, 0, {0xff, 0xff, 0xff}},
+    {dips_wof, 0, {0xff, 0xff, 0xff}},
+    {dips_wof, 0, {0xff, 0xff, 0xff}},
+    {dips_wof, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_dino[] = {
+    {"cd-1m.3a", 0x8da4f917, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"cd-3m.5a", 0x6c40f603, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"cd-2m.4a", 0x09c8fc2d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"cd-4m.6a", 0x637ff38f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"cd-5m.7a", 0x470befee, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"cd-7m.9a", 0x22bfb7a3, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"cd-6m.8a", 0xe7599ac4, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"cd-8m.10a", 0x211b4b15, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"cd_q.5k", 0x605fdb0b, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"cd-q1.1k", 0x60927775, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"cd-q2.2k", 0x770f4c47, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"cd-q3.3k", 0x2f273ffc, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"cd-q4.4k", 0x2c67821d, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+    {"cde_23a.8f", 0x8f4e585e, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V0},
+    {"cde_22a.7f", 0x9278aa12, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V0},
+    {"cde_21a.6f", 0x66d23de2, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, V0 | V1 | V3},
+    {"cdu_23a.8f", 0x7c2543cd, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V1},
+    {"cdu_22a.7f", 0xd19f981e, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V1},
+    {"cdt_23.8f", 0xf477f7a0, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V2},
+    {"cdt_22.7f", 0x1e534ca5, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V2},
+    {"cdt_21.6f", 0x74b04329, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, V2},
+    {"cdj_23a.8f", 0x5f3ece96, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V3},
+    {"cdj_22a.7f", 0xa0d8de29, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V3},
+}; /* 24 files */
+static const cps_hw_t hw_dino[] = {
+    /* dino: Cadillacs and Dinosaurs (World 930201) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS2, &mapper_CD63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_DINO, 0},
+    /* dinou: Cadillacs and Dinosaurs (USA 930201) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS2, &mapper_CD63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_DINO, 0},
+    /* dinoa: Cadillacs and Dinosaurs (Asia TW 930223) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS2, &mapper_CD63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_DINO, 0},
+    /* dinoj: Cadillacs: Kyouryuu Shin Seiki (Japan 930201) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS2, &mapper_CD63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_DINO, 0},
+};
+static const cps_variant_dips_t vdips_dino[] = {
+    {dips_dino, 0, {0xff, 0xff, 0xff}},
+    {dips_dino, 0, {0xff, 0xff, 0xff}},
+    {dips_dino, 0, {0xff, 0xff, 0xff}},
+    {dips_dino, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_punisher[] = {
+    {"ps_21.6f", 0x8affa5a9, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, 0},
+    {"ps-1m.3a", 0x77b7ccab, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"ps-3m.5a", 0x0122720b, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"ps-2m.4a", 0x64fa58d4, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"ps-4m.6a", 0x60da42c8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"ps-5m.7a", 0xc54ea839, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"ps-7m.9a", 0x04c5acbd, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"ps-6m.8a", 0xa544f4cc, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"ps-8m.10a", 0x8f02f436, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"ps_q.5k", 0x49ff4446, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"ps-q1.1k", 0x31fd8726, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"ps-q2.2k", 0x980a9eef, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"ps-q3.3k", 0x0dd44491, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"ps-q4.4k", 0xbed42f03, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+    {"pse_26.11e", 0x389a99d2, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V0},
+    {"pse_30.11f", 0x68fb06ac, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V0},
+    {"pse_27.12e", 0x3eb181c3, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V0},
+    {"pse_31.12f", 0x37108e7b, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V0},
+    {"pse_24.9e", 0x0f434414, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V0},
+    {"pse_28.9f", 0xb732345d, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V0},
+    {"pse_25.10e", 0xb77102e2, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, V0},
+    {"pse_29.10f", 0xec037bce, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, V0},
+    {"psu_26.11e", 0x9236d121, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V1},
+    {"psu_30.11f", 0x8320e501, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V1},
+    {"psu_27.12e", 0x61c960a1, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V1},
+    {"psu_31.12f", 0x78d4c298, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V1},
+    {"psu_24.9e", 0x1cfecad7, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V1},
+    {"psu_28.9f", 0xbdf921c1, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V1},
+    {"psu_25.10e", 0xc51acc94, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, V1},
+    {"psu_29.10f", 0x52dce1ca, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, V1},
+    {"psh_26.11e", 0x6ad2bb83, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, V2},
+    {"psh_30.11f", 0x058d3659, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V2},
+    {"psh_27.12e", 0x579f4fd3, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, V2},
+    {"psh_31.12f", 0x2c9f70b5, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, V2},
+    {"psh_24.9e", 0xfaa14841, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V2},
+    {"psh_28.9f", 0x5c5b1f20, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V2},
+    {"psh_25.10e", 0x724fdfda, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, V2},
+    {"psh_29.10f", 0x779cf901, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, V2},
+    {"psj_23.8f", 0x6b2fda52, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V3},
+    {"psj_22.7f", 0xe01036bc, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V3},
+}; /* 41 files */
+static const cps_hw_t hw_punisher[] = {
+    /* punisher: The Punisher (World 930422) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS3, &mapper_PS63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_PUNISHER, 0},
+    /* punisheru: The Punisher (USA 930422) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS3, &mapper_PS63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_PUNISHER, 0},
+    /* punisherh: The Punisher (Hispanic 930422) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS3, &mapper_PS63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_PUNISHER, 0},
+    /* punisherj: The Punisher (Japan 930422) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS3, &mapper_PS63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x180000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_PUNISHER, 0},
+};
+static const cps_variant_dips_t vdips_punisher[] = {
+    {dips_punisher, 0, {0xff, 0xff, 0xff}},
+    {dips_punisher, 0, {0xff, 0xff, 0xff}},
+    {dips_punisher, 0, {0xff, 0xff, 0xff}},
+    {dips_punisher, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_slammast[] = {
+    {"mbe_21a.6f", 0xd5007b05, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, 0},
+    {"mb-5m.7a", 0x506b9dc9, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"mb-7m.9a", 0xaff8c2fb, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"mb-6m.8a", 0xb76c70e9, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"mb-8m.10a", 0xe60c9556, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"mb-10m.3c", 0x97976ff5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, 0},
+    {"mb-12m.5c", 0xb350a840, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, 0},
+    {"mb-11m.4c", 0x8fb94743, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, 0},
+    {"mb-13m.6c", 0xda810d5f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, 0},
+    {"mb_qa.5k", 0xe21a03c4, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"mb-q1.1k", 0x0630c3ce, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"mb-q2.2k", 0x354f9c21, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"mb-q3.3k", 0x7838487c, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"mb-q4.4k", 0xab66e087, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"mb-q5.1m", 0xc789fef2, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x200000, 0x80000, 0x0, 0},
+    {"mb-q6.2m", 0xecb81b61, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x280000, 0x80000, 0x0, 0},
+    {"mb-q7.3m", 0x041e49ba, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x300000, 0x80000, 0x0, 0},
+    {"mb-q8.4m", 0x59fe702a, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x380000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+    {"mbe_23e.8f", 0x5394057a, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V0},
+    {"mbe_24b.9e", 0x95d5e729, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, V0 | V1},
+    {"mbe_28b.9f", 0xb1c7cbcb, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, V0 | V1},
+    {"mbe_25b.10e", 0xa50d3fd4, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, V0 | V1},
+    {"mbe_29b.10f", 0x08e32e56, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, V0 | V1},
+    {"mbe_20a.5f", 0xaeb557b0, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x180000, 0x80000, 0x0, V0 | V2},
+    {"mb-1m.3a", 0x41468e06, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, V0 | V1},
+    {"mb-3m.5a", 0xf453aa9e, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, V0 | V1},
+    {"mb-2m.4a", 0x2ffbfea8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, V0 | V1},
+    {"mb-4m.6a", 0x1eb9841d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, V0 | V1},
+    {"mbu_23e.8f", 0x224f0062, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V1},
+    {"mbu_20a.5f", 0xfc848af5, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x180000, 0x80000, 0x0, V1},
+    {"mbj_23e.8f", 0x0d06036a, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, V2},
+    {"mbj_22b.7f", 0xacd38478, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, V2},
+    {"mb_01.3a", 0xa53b1c81, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, V2},
+    {"mb_02.4a", 0x23fe10f6, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, V2},
+    {"mb_03.5a", 0xcb866c2f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, V2},
+    {"mb_04.6a", 0xc9143e75, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, V2},
+}; /* 37 files */
+static const cps_hw_t hw_slammast[] = {
+    /* slammast: Saturday Night Slam Masters (World 930713) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS4, &mapper_MB63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x400000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_SLAMMAST, 1},
+    /* slammastu: Saturday Night Slam Masters (USA 930713) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS4, &mapper_MB63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x400000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_SLAMMAST, 1},
+    /* mbomberj: Muscle Bomber: The Body Explosion (Japan 930713) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS4, &mapper_MB63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x400000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_SLAMMAST, 1},
+};
+static const cps_variant_dips_t vdips_slammast[] = {
+    {dips_slammast, 0, {0xff, 0xff, 0xff}},
+    {dips_slammast, 0, {0xff, 0xff, 0xff}},
+    {dips_slammast, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_mbombrd[] = {
+    {"mbde_26.11e", 0x72b7451c, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000000, 0x20000, 0x0, 0},
+    {"mbde_27.12e", 0x4086f534, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040000, 0x20000, 0x0, 0},
+    {"mbde_31.12f", 0x085f47f0, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x040001, 0x20000, 0x0, 0},
+    {"mbde_24.9e", 0xc20895a5, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080000, 0x20000, 0x0, 0},
+    {"mbde_28.9f", 0x2618d5e1, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x080001, 0x20000, 0x0, 0},
+    {"mbde_25.10e", 0x9bdb6b11, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0000, 0x20000, 0x0, 0},
+    {"mbde_29.10f", 0x3f52d5e5, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x0c0001, 0x20000, 0x0, 0},
+    {"mbde_21.6f", 0x690c026a, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x100000, 0x80000, 0x0, 0},
+    {"mbde_20.5f", 0xb8b2139b, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x180000, 0x80000, 0x0, 0},
+    {"mb-5m.7a", 0x506b9dc9, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"mb-7m.9a", 0xaff8c2fb, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"mb-6m.8a", 0xb76c70e9, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"mb-8m.10a", 0xe60c9556, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"mb-10m.3c", 0x97976ff5, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400000, 0x80000, 0x0, 0},
+    {"mb-12m.5c", 0xb350a840, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400002, 0x80000, 0x0, 0},
+    {"mb-11m.4c", 0x8fb94743, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400004, 0x80000, 0x0, 0},
+    {"mb-13m.6c", 0xda810d5f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x400006, 0x80000, 0x0, 0},
+    {"mb-q1.1k", 0x0630c3ce, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"mb-q2.2k", 0x354f9c21, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"mb-q3.3k", 0x7838487c, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"mb-q4.4k", 0xab66e087, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"mb-q5.1m", 0xc789fef2, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x200000, 0x80000, 0x0, 0},
+    {"mb-q6.2m", 0xecb81b61, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x280000, 0x80000, 0x0, 0},
+    {"mb-q7.3m", 0x041e49ba, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x300000, 0x80000, 0x0, 0},
+    {"mb-q8.4m", 0x59fe702a, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x380000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+    {"mbde_30.11f", 0xa036dc16, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V0},
+    {"mb-1m.3a", 0x41468e06, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, V0},
+    {"mb-3m.5a", 0xf453aa9e, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, V0},
+    {"mb-2m.4a", 0x2ffbfea8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, V0},
+    {"mb-4m.6a", 0x1eb9841d, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, V0},
+    {"mb_q.5k", 0xd6fa76d1, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, V0},
+    {"mbdj_30.11f", 0xbeff31cf, 0x20000, CPS_R_MAIN, CPS_LD_16BYTE, 0x000001, 0x20000, 0x0, V1},
+    {"mb_01.3a", 0xa53b1c81, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, V1},
+    {"mb_02.4a", 0x23fe10f6, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, V1},
+    {"mb_03.5a", 0xcb866c2f, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, V1},
+    {"mb_04.6a", 0xc9143e75, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, V1},
+    {"mb_qa.5k", 0xe21a03c4, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, V1},
+}; /* 38 files */
+static const cps_hw_t hw_mbombrd[] = {
+    /* mbombrd: Muscle Bomber Duo: Ultimate Team Battle (World 931206) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS5, &mapper_MB63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x400000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_SLAMMAST, 0},
+    /* mbombrdj: Muscle Bomber Duo: Heat Up Warriors (Japan 931206) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_QS5, &mapper_MB63B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x200000, [CPS_R_GFX] = 0x600000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x400000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_SLAMMAST, 0},
+};
+static const cps_variant_dips_t vdips_mbombrd[] = {
+    {dips_slammast, 0, {0xff, 0xff, 0xff}},
+    {dips_slammast, 0, {0xff, 0xff, 0xff}},
+};
+
+static const cps_romfile_t files_wofch[] = {
+    {"tk2=ch=_23.8f", 0x4e0b8dee, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x000000, 0x80000, 0x0, 0},
+    {"tk2=ch=_22.7f", 0xd0937a8d, 0x80000, CPS_R_MAIN, CPS_LD_16WORD_SWAP, 0x080000, 0x80000, 0x0, 0},
+    {"tk2-1m.3a", 0x0d9cb9bf, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000000, 0x80000, 0x0, 0},
+    {"tk2-3m.5a", 0x45227027, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000002, 0x80000, 0x0, 0},
+    {"tk2-2m.4a", 0xc5ca2460, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000004, 0x80000, 0x0, 0},
+    {"tk2-4m.6a", 0xe349551c, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x000006, 0x80000, 0x0, 0},
+    {"tk2=ch=_05.7a", 0xe4a44d53, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200000, 0x80000, 0x0, 0},
+    {"tk2=ch=_06.8a", 0x58066ba8, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200002, 0x80000, 0x0, 0},
+    {"tk2=ch=_07.9a", 0xcc9006c9, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200004, 0x80000, 0x0, 0},
+    {"tk2=ch=_08.10a", 0xd4a19a02, 0x80000, CPS_R_GFX, CPS_LD_64WORD, 0x200006, 0x80000, 0x0, 0},
+    {"tk2_qa.5k", 0xc9183a0d, 0x20000, CPS_R_AUDIO, CPS_LD_BYTE, 0x000000, 0x8000, 0x10000, 0},
+    {"tk2-q1.1k", 0x611268cf, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x000000, 0x80000, 0x0, 0},
+    {"tk2-q2.2k", 0x20f55ca9, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x080000, 0x80000, 0x0, 0},
+    {"tk2-q3.3k", 0xbfcf6f52, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x100000, 0x80000, 0x0, 0},
+    {"tk2-q4.4k", 0x36642e88, 0x80000, CPS_R_QSOUND, CPS_LD_BYTE, 0x180000, 0x80000, 0x0, 0},
+    {"dl-1425.bin", 0xd6cf5ef5, 0x6000, CPS_R_DSP, CPS_LD_BYTE, 0x000000, 0x6000, 0x0, 0},
+}; /* 16 files */
+static const cps_hw_t hw_wofch[] = {
+    /* wofch: Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031) (qsound, ROT0) */
+    {12000000, &cpsb_CPS_B_21_DEF, &mapper_TK263B, 0x00, 0x00, 0x00, 0x00, {[CPS_R_MAIN] = 0x100000, [CPS_R_GFX] = 0x400000, [CPS_R_AUDIO] = 0x28000, [CPS_R_QSOUND] = 0x200000, [CPS_R_DSP] = 0x6000}, 0, 0, 0x000000, CPS_KABUKI_WOF, 0},
+};
+static const cps_variant_dips_t vdips_wofch[] = {
+    {dips_wofch, 0, {0xff, 0xff, 0xff}},
 };
 
 #define CPS_GEN_SETS \
@@ -2080,4 +2399,10 @@ static const cps_variant_dips_t vdips_sfzch[] = {
     [CPS_SET_SF2CE] = {"Street Fighter II': Champion Edition", "SF2CE", "sf2ce", {"sf2ce", "sf2ceea", "sf2ceub", "sf2ceuc", "sf2cejb", "sf2cejc"}, {"World 920513", "World 920313", "USA 920513", "USA 920803", "Japan 920513", "Japan 920803"}, 6, files_sf2ce, 27, hw_sf2ce, vdips_sf2ce, 6, 0, 0}, \
     [CPS_SET_SF2HF] = {"Street Fighter II': Hyper Fighting", "SF2HF", "sf2hf", {"sf2hf", "sf2hfu", "sf2hfj"}, {"World 921209", "USA 921209", "Japan 921209"}, 3, files_sf2hf, 24, hw_sf2hf, vdips_sf2hf, 6, 0, 0}, \
     [CPS_SET_MEGAMAN] = {"Mega Man: The Power Battle", "MEGAMAN", "megaman", {"megaman", "megamana", "rockmanj"}, {"USA 951006", "Asia 951006", "Japan 950922"}, 3, files_megaman, 27, hw_megaman, vdips_megaman, 3, CPS_CTRL_3B, 0}, \
-    [CPS_SET_SFZCH] = {"Street Fighter Zero", "SFZCH", "sfzch", {"sfzch", "sfach", "sfzbch"}, {"CPS Changer, Japan 951020", "CPS Changer, USA 950727", "CPS Changer, Brazil 950727"}, 3, files_sfzch, 25, hw_sfzch, vdips_sfzch, 6, CPS_CTRL_CHANGER, 0},
+    [CPS_SET_SFZCH] = {"Street Fighter Zero", "SFZCH", "sfzch", {"sfzch", "sfach", "sfzbch"}, {"CPS Changer, Japan 951020", "CPS Changer, USA 950727", "CPS Changer, Brazil 950727"}, 3, files_sfzch, 25, hw_sfzch, vdips_sfzch, 6, CPS_CTRL_CHANGER, 0}, \
+    [CPS_SET_WOF] = {"Warriors of Fate", "WOF", "wof", {"wof", "wofr1", "wofu", "wofa", "wofj"}, {"World 921031", "World 921002", "USA 921031", "Asia 921005", "Japan 921031"}, 5, files_wof, 28, hw_wof, vdips_wof, 2, 0, 0}, \
+    [CPS_SET_DINO] = {"Cadillacs and Dinosaurs", "DINO", "dino", {"dino", "dinou", "dinoa", "dinoj"}, {"World 930201", "USA 930201", "Asia TW 930223", "Japan 930201"}, 4, files_dino, 24, hw_dino, vdips_dino, 2, 0, 0}, \
+    [CPS_SET_PUNISHER] = {"The Punisher", "PUNISHER", "punisher", {"punisher", "punisheru", "punisherh", "punisherj"}, {"World 930422", "USA 930422", "Hispanic 930422", "Japan 930422"}, 4, files_punisher, 41, hw_punisher, vdips_punisher, 2, 0, 0}, \
+    [CPS_SET_SLAMMAST] = {"Saturday Night Slam Masters", "SLAMMAST", "slammast", {"slammast", "slammastu", "mbomberj"}, {"World 930713", "USA 930713", "Japan 930713"}, 3, files_slammast, 37, hw_slammast, vdips_slammast, 3, CPS_CTRL_3B, 0}, \
+    [CPS_SET_MBOMBRD] = {"Muscle Bomber Duo", "MBOMBRD", "mbombrd", {"mbombrd", "mbombrdj"}, {"World 931206", "Japan 931206"}, 2, files_mbombrd, 38, hw_mbombrd, vdips_mbombrd, 3, CPS_CTRL_3B, 0}, \
+    [CPS_SET_WOFCH] = {"Tenchi wo Kurau II", "WOFCH", "wofch", {"wofch"}, {"CPS Changer, Japan 921031"}, 1, files_wofch, 16, hw_wofch, vdips_wofch, 2, 0, 0},

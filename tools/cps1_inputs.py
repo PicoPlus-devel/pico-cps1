@@ -203,6 +203,13 @@ def resolve(name, macros, blocks, depth=0):
                 last = add(ports, cur, Field(mask, mask, "Test", kind="unused"))
             elif op == "PORT_CONDITION":
                 last.cond = (text(a[0]), num(a[1]), a[2].strip(), num(a[3]))
+            elif op == "PORT_BIT" and cur in PORTS:
+                # bits of a DIP port that are not switches (the QSound games'
+                # DSWA and DSWB, read but kept in the EEPROM): what MAME
+                # reads, 1 when active low
+                mask = num(a[0])
+                low = "IP_ACTIVE_LOW" in a[1]
+                last = add(ports, cur, Field(mask, mask if low else 0, "Unused", kind="unused"))
             elif op == "PORT_BIT" and cur == "IN1":
                 mask, what = num(a[0]), a[2].strip()
                 for f in ports.get(cur, []):

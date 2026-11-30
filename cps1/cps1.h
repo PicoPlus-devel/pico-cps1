@@ -81,6 +81,9 @@ typedef enum
 #define CPS_IN_X5 0x4000000u
 #define CPS_IN_X6 0x8000000u
 #define CPS_IN_X_P2(b) ((uint32_t)(b) << 3)
+/* the QSound board's test switch (IN0 bit 6): held, the game opens its test
+ * menu, where its settings (kept in the EEPROM) are changed */
+#define CPS_IN_TEST 0x80000000u
 
 /* --- File access, implemented by the board (FatFs) and the host (stdio) --- */
 
@@ -112,7 +115,8 @@ typedef enum
     CPS_R_GFX,      /* the tiles and sprites, 64 bits a row of 16 pixels */
     CPS_R_AUDIO,    /* the Z80's program and its two banks from 0x10000 */
     CPS_R_OKI,      /* the OKI6295's samples */
-    CPS_R_QSOUND,   /* the QSound samples (not used yet) */
+    CPS_R_QSOUND,   /* the QSound samples */
+    CPS_R_DSP,      /* the QSound DSP's own ROM (dl-1425.bin, from qsound.zip) */
     CPS_R_COUNT
 } cps_region_t;
 
@@ -191,7 +195,15 @@ typedef struct
     uint32_t erase_ff; /* the regions filled with 0xff before loading (bit r) */
     uint8_t stars;       /* the star layers */
     uint32_t stars_from; /* their ROM: the graphics' 32 KB from here (raw, before decoding) */
+    uint8_t qsound;      /* 0: sound board A (YM2151, OKI6295); else the QSound board, its Kabuki keys */
+    uint8_t audio_raw;   /* the 68000 reads the sound CPU's ROM undecrypted (0xf00000; Slam Masters) */
 } cps_hw_t;
+
+/* The QSound board's sound CPU keys (kabuki.c), cps_hw_t.qsound */
+#define CPS_KABUKI_WOF 1
+#define CPS_KABUKI_DINO 2
+#define CPS_KABUKI_PUNISHER 3
+#define CPS_KABUKI_SLAMMAST 4
 
 /* The DIP switches, as rows of a menu. */
 typedef enum
@@ -286,6 +298,10 @@ cps_files_t cps_probe(cps_set_id_t set, const cps_io_t *io, const char *dir);
  * when not NULL, is called after file i is in place and its CRC checked.
  * Returns the mask of the wanted files found. */
 #define CPS_LOAD_STREAM ((uint8_t *)1)
+/* Called, when not NULL, after each file a load (not a probe) has put in
+ * place: the bytes of the files loaded so far, of all it loads. */
+extern void (*cps_load_progress)(uint32_t done, uint32_t total);
+
 cps_files_t cps_load_files(cps_set_id_t set, cps_files_t want, const cps_io_t *io, const char *dir,
                            uint8_t *(*dest)(void *arg, int i),
                            void (*put)(void *arg, int i, uint32_t ofs, const uint8_t *p, uint32_t n),
@@ -299,8 +315,9 @@ typedef enum
     CPS_P_MAIN = 0, /* the 68000's program, 16-bit words in the host's order */
     CPS_P_GFX,      /* the graphics, 4 bits a pixel: a 32-bit word per row of
                      * 8 pixels, the leftmost in the low nibble (cps_load.c) */
-    CPS_P_AUDIO,    /* the Z80's region */
-    CPS_P_OKI,      /* the OKI6295's samples */
+    CPS_P_AUDIO,    /* the Z80's region (the QSound board's undecrypted) */
+    CPS_P_OKI,      /* the samples: the OKI6295's, or the QSound's */
+    CPS_P_DSP,      /* the QSound DSP's ROM: 4096 16-bit words, little-endian */
     CPS_P_COUNT
 } cps_part_t;
 
@@ -341,7 +358,11 @@ typedef void *(*cps_alloc_fn)(uint32_t size);
  * set's data, so that PSRAM is not split between sets; else by cps_start.
  * Returns 0 when it cannot be had. */
 int cps_reserve(cps_alloc_fn slow);
-#define CPS_RESERVED_BYTES (0x40000u + 0x8000u + 0x2000u)
+/* the QSound board's (cps_qsound.c): its sound CPU's ROM decrypted, a
+ * shared RAM and the DSP's echo line; taken at boot, so that it never splits
+ * the sets' data */
+#define CPS_QSOUND_BYTES 0x1d800u
+#define CPS_RESERVED_BYTES (0x40000u + 0x8000u + 0x2000u + CPS_EVENTS_BYTES + CPS_QSOUND_BYTES)
 
 /* Starts the machine on the parts (which must stay where they are), with
  * `fast` (SRAM on the board) for what it reads most and `slow` (PSRAM) for
@@ -376,17 +397,36 @@ void cps_run_frame(uint32_t inputs);
 /* The 68000's cycles a frame. */
 uint32_t cps_frame_cycles(void);
 
-/* Something the main CPU did to the sound board, at its cycle in the frame. */
+/* The 68000's speed: MAME's, its clock's cycles in a frame of the board
+ * (59.64 Hz), so that a busy scene slows down as on the board (arcade); or a
+ * quarter more (fast, the default: every version before had it). Takes
+ * effect at cps_start(), or with cps_reset() and cps_sound_reset() after
+ * it. */
+void cps_set_fast_cpu(int fast);
+
+/* The QSound games' EEPROM (93C46, 128 bytes): their settings. NULL for the
+ * other sets. *changed: written since the last call (then cleared). Load it
+ * after cps_start(), before the first frame. */
+uint8_t *cps_eeprom(int *changed);
+#define CPS_EEPROM_BYTES 128
+
+/* Something the main CPU did to the sound board, at its cycle in the frame
+ * (on the QSound board, the sound CPU's cycle). */
 typedef struct
 {
-    uint32_t cycle;
-    uint8_t kind; /* CPS_EV_* */
-    uint8_t value;
+    uint32_t cycle; /* CPS_EV_QFRAME: the frame's number; CPS_EV_QSHARED: bits 18-31 the bytes - 1 */
+    uint8_t kind;   /* CPS_EV_* */
+    uint8_t value;  /* the byte written */
+    uint16_t data;  /* CPS_EV_QSHARED: the shared RAM (bit 12: 0xf000's) and the offset */
 } cps_event_t;
 
 #define CPS_EV_LATCH 0  /* the sound command written (0x800181) */
 #define CPS_EV_LATCH2 1 /* the second latch (0x800189, the music's fade) */
-#define CPS_MAX_EVENTS 64
+#define CPS_EV_QSHARED 2 /* the QSound board's shared RAM written */
+#define CPS_EV_QFRAME 3  /* the QSound board: the frame's first event, its number */
+/* a frame's events at most: kept in `slow` memory (cps_reserve) */
+#define CPS_MAX_EVENTS 1024
+#define CPS_EVENTS_BYTES (CPS_MAX_EVENTS * 8u)
 
 /* The events of the frame just run; they stay valid until the next
  * cps_run_frame. */

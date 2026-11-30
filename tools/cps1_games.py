@@ -62,6 +62,21 @@ GAMES = [
     ("sfzch", "Street Fighter Zero",
      [("sfzch", "CPS Changer, Japan 951020"), ("sfach", "CPS Changer, USA 950727"),
       ("sfzbch", "CPS Changer, Brazil 950727")]),
+    # wave 7: the QSound sound board
+    ("wof", "Warriors of Fate",
+     [("wof", "World 921031"), ("wofr1", "World 921002"), ("wofu", "USA 921031"), ("wofa", "Asia 921005"),
+      ("wofj", "Japan 921031")]),
+    ("dino", "Cadillacs and Dinosaurs",
+     [("dino", "World 930201"), ("dinou", "USA 930201"), ("dinoa", "Asia TW 930223"), ("dinoj", "Japan 930201")]),
+    ("punisher", "The Punisher",
+     [("punisher", "World 930422"), ("punisheru", "USA 930422"), ("punisherh", "Hispanic 930422"),
+      ("punisherj", "Japan 930422")]),
+    ("slammast", "Saturday Night Slam Masters",
+     [("slammast", "World 930713"), ("slammastu", "USA 930713"), ("mbomberj", "Japan 930713")]),
+    ("mbombrd", "Muscle Bomber Duo",
+     [("mbombrd", "World 931206"), ("mbombrdj", "Japan 931206")]),
+    ("wofch", "Tenchi wo Kurau II",
+     [("wofch", "CPS Changer, Japan 921031")]),
 ]
 
 # Controls the generator cannot read from MAME's input ports: a third button
@@ -72,4 +87,9 @@ GAMES = [
 CONTROLS = {
     "megaman": (3, ["CPS_CTRL_3B"]),  # button 3 changes the weapon
     "sfzch": (6, ["CPS_CTRL_CHANGER"]),
+    # Slam Masters' third button (players 1 and 2; the port has players 3
+    # and 4's too); Warriors of Fate on the CPS Changer plays two of its six
+    "slammast": (3, ["CPS_CTRL_3B"]),
+    "mbombrd": (3, ["CPS_CTRL_3B"]),
+    "wofch": (2, []),
 }

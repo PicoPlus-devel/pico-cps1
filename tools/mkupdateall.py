@@ -67,6 +67,9 @@ def parse_sets(path):
             desc, zips = 'MAME %s (%s), a clone of %s' % (v0, vname, parent), [parent + '.zip', v0 + '.zip']
         else:
             desc, zips = 'MAME %s (%s)' % (v0, vname), [v0 + '.zip']
+        # the QSound DSP's ROM: MAME's qsound.zip (a device's, not the game's)
+        if any(n == 'dl-1425.bin' for n, c, s in chosen):
+            zips = zips + ['qsound.zip']
         sets.append({
             'id': game,
             'name': title,

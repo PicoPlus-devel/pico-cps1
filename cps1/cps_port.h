@@ -28,11 +28,19 @@
  * 68000's immediate fetches, bus and addressing modes: musashi/m68kcpu.h,
  * cps_bus.h): in SRAM, beside the hot handlers that call it, not in flash */
 #define CPS_INLINE_HOT __attribute__((section(".time_critical.cps_inline")))
+#include "hardware/sync.h"
+#include "pico/time.h"
+/* what one core writes for the other: in order (the QSound board's
+ * snapshots), and a short wait for it */
+#define cps_memory_barrier() __dmb()
+#define cps_wait_us(us) busy_wait_us_32(us)
 #else
 #define CPS_HOT(f) f
 #define CPS_RAM_DATA
 #define CPS_RAM_CONST
 #define CPS_INLINE_HOT
+#define cps_memory_barrier() ((void)0)
+#define cps_wait_us(us) ((void)0)
 #endif
 
 /* The Z80 core (z80.c, 80 KB of code) runs from flash unless the build asks

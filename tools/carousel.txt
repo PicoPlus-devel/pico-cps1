@@ -27,3 +27,9 @@ sf2ce      sf2ce/frame_02000.ppm         0   0  384  224
 sf2hf      sf2hf/frame_02000.ppm         0   0  384  224
 megaman    megaman/frame_02200.ppm       0   0  384  224
 sfzch      sfzch/frame_02000.ppm         0   0  384  224
+wof        wof/frame_00800.ppm           0   0  384  224
+dino       dino/frame_00500.ppm          0   0  384  224
+punisher   punisher/frame_04000.ppm      0   0  384  224
+slammast   slammast/frame_00900.ppm      0   0  384  224
+mbombrd    mbombrd/frame_01000.ppm       0   0  384  224
+wofch      wofch/frame_00700.ppm         0   0  384  224

@@ -58,6 +58,15 @@ done
 shot megaman 3725 megaman
 ./hosttest/cps_host "$ROMROOT" sfzch 3501 100 "$OUT/sfzch" --start 1500 --keys 1600:10 --play 1700 > /dev/null 2>&1
 shot sfzch 3500 sfzch
+# the QSound games: Tenchi wo Kurau II, a CPS Changer game, has no coins
+for gf in wof:3400 dino:3000 punisher:3200 slammast:3000 mbombrd:3100 wofch:3500; do
+  g=${gf%%:*}
+  f=${gf##*:}
+  coin=(--coin 2400)
+  [ "$g" = wofch ] && coin=()
+  ./hosttest/cps_host "$ROMROOT" "$g" $((f + 1)) 100 "$OUT/$g" "${coin[@]}" --start 2500 --play 2600 > /dev/null 2>&1
+  shot "$g" "$f" "$g"
+done
 # the vertical games, upright
 for gf in 1941:3300 mercs:2850 varth:3000; do
   g=${gf%%:*}

@@ -39,6 +39,10 @@ C_SRC=(
   cps1/cps_video.c
   cps1/cps_fetch.c
   cps1/cps_sound.c
+  cps1/cps_qsound.c
+  cps1/qsound.c
+  cps1/kabuki.c
+  cps1/eeprom93c46.c
   cps1/cps_input.c
   cps1/romload.c
   cps1/z80.c

@@ -45,6 +45,19 @@ typedef struct
 
 #define BIT(i) ((cps_files_t)1 << (i))
 
+/* cps1.h: the progress of a load (not a probe), after each file */
+void (*cps_load_progress)(uint32_t done, uint32_t total);
+static uint32_t prog_done, prog_total;
+
+static void file_loaded(const job_t *j, int idx)
+{
+    if (j->done)
+        j->done(j->arg, idx);
+    prog_done += j->s->files[idx].size;
+    if (cps_load_progress)
+        cps_load_progress(prog_done, prog_total);
+}
+
 #define CHUNK 4096 /* the read buffer */
 
 /* Index of a still-missing wanted file with this size and CRC, or -1. */
@@ -337,8 +350,7 @@ static cps_files_t load_zip(const job_t *j, const cps_io_t *io, const char *path
                                    : dst && zip_extract(io, fh, lfh_ofs, method, comp_size, dst, size, crc))
         {
             found |= BIT(idx);
-            if (j->done)
-                j->done(j->arg, idx);
+            file_loaded(j, idx);
         }
     }
 
@@ -390,8 +402,7 @@ static cps_files_t load_loose(const job_t *j, const cps_io_t *io, const char *pa
             if (ok)
             {
                 found |= BIT(idx);
-                if (j->done)
-                    j->done(j->arg, idx);
+                file_loaded(j, idx);
             }
         }
     }
@@ -546,5 +557,9 @@ cps_files_t cps_load_files(cps_set_id_t set, cps_files_t want, const cps_io_t *i
                            void *arg)
 {
     job_t j = {&cps_sets[set], want, dest, put, done, arg};
+    prog_done = prog_total = 0;
+    for (int i = 0; i < cps_sets[set].nfiles; i++)
+        if (want >> i & 1)
+            prog_total += cps_sets[set].files[i].size;
     return run(&j, io, dir);
 }

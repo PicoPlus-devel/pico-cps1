@@ -30,6 +30,12 @@ typedef enum
     CPS_SET_SF2HF,
     CPS_SET_MEGAMAN,
     CPS_SET_SFZCH,
+    CPS_SET_WOF,
+    CPS_SET_DINO,
+    CPS_SET_PUNISHER,
+    CPS_SET_SLAMMAST,
+    CPS_SET_MBOMBRD,
+    CPS_SET_WOFCH,
     CPS_SET_COUNT
 } cps_set_id_t;
 
@@ -58,6 +64,12 @@ typedef enum
     root "/SF2CE" "|" \
     root "/SF2HF" "|" \
     root "/MEGAMAN" "|" \
-    root "/SFZCH"
+    root "/SFZCH" "|" \
+    root "/WOF" "|" \
+    root "/DINO" "|" \
+    root "/PUNISHER" "|" \
+    root "/SLAMMAST" "|" \
+    root "/MBOMBRD" "|" \
+    root "/WOFCH"
 
 #endif

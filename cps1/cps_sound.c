@@ -83,7 +83,10 @@ typedef struct
     int nout, pos;
 } sound_t;
 
-static sound_t snd; /* .bss: SRAM */
+/* in the sound board's memory, which the QSound board uses instead */
+uint64_t cps_sound_mem[CPS_SOUND_MEM_BYTES / 8];
+_Static_assert(sizeof(sound_t) <= sizeof(cps_sound_mem), "CPS_SOUND_MEM_BYTES");
+#define snd (*(sound_t *)cps_sound_mem)
 
 /* The host harness's choice of what is heard (--sndmask): bit 0 the YM2151,
  * bit 1 the OKI6295; and a count of the writes to each. */
@@ -282,9 +285,16 @@ uint32_t cps_sound_pc(void)
 
 void cps_sound_start(void)
 {
+    if (m.hw->qsound)
+    {
+        cps_qsound_board_start(); /* the QSound board (cps_qsound.c) */
+        return;
+    }
+    /* the memory the QSound board used before: nothing of it kept (its Z80's
+     * op_page, for one, which this board's Z80 does not set) */
+    memset(&snd, 0, sizeof(snd));
     snd.rom = m.part[CPS_P_AUDIO];
     snd.rom_size = m.part_size[CPS_P_AUDIO];
-    snd.ratio_q12 = (uint32_t)(((uint64_t)CPS_SOUND_PER_FRAME << 12) / m.frame_cycles);
     ym2151_init(&snd.ym, YM_CLOCK, (uint32_t)m.samplerate);
     oki6295_init(&snd.oki, m.part[CPS_P_OKI], m.part_size[CPS_P_OKI], OKI_CLOCK, 1, (uint32_t)m.samplerate);
     cps_sound_reset();
@@ -292,7 +302,14 @@ void cps_sound_start(void)
 
 void cps_sound_reset(void)
 {
+    if (m.hw && m.hw->qsound)
+    {
+        cps_qsound_board_reset();
+        return;
+    }
     z80_t *cpu = &snd.cpu;
+    /* the 68000's cycles to the Z80's (cps_set_fast_cpu changes them) */
+    snd.ratio_q12 = (uint32_t)(((uint64_t)CPS_SOUND_PER_FRAME << 12) / m.frame_cycles);
     memset(snd.ram, 0, sizeof(snd.ram));
     snd.latch = snd.latch2 = 0;
     z80_init(cpu);
@@ -306,6 +323,7 @@ void cps_sound_reset(void)
         cpu->rd_page[p] = (uint32_t)(p + 1) * 256 <= snd.rom_size ? snd.rom + p * 256 : NULL;
     for (int p = 0; p < 8; p++)
         cpu->rd_page[0xd0 + p] = cpu->wr_page[0xd0 + p] = snd.ram + p * 256;
+    cpu->op_page = NULL; /* opcodes are read as data */
     cpu->read = s_read;
     cpu->write = s_write;
     cpu->in = s_in;
@@ -368,6 +386,13 @@ void CPS_HOT(cps_sound_frame)(const cps_event_t *events, int nevents, int16_t *a
         audio[i] = 0;
     if (m.set < 0)
         return;
+    if (m.hw->qsound)
+    {
+        CPS_PROF_START(tq);
+        cps_qsound_sound_frame(events, nevents, audio, n);
+        CPS_PROF_ADD(1, tq);
+        return;
+    }
     snd.out = audio;
     snd.nout = n;
     snd.pos = 0;

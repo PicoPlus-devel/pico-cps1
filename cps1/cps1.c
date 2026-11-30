@@ -86,6 +86,23 @@ uint32_t cps_frame_cycles(void)
     return m.frame_cycles;
 }
 
+static int fast_cpu = 1;
+
+/* 512 pixels of the 8 MHz pixel clock a line, 64 us: the clock / 15625; a
+ * quarter more for the fast 68000 (the clock / 12500, 80 us) */
+static void set_frame_cycles(void)
+{
+    m.line_cycles = m.hw->clock / (fast_cpu ? 12500u : 15625u);
+    m.frame_cycles = m.line_cycles * CPS_LINES;
+}
+
+void cps_set_fast_cpu(int fast)
+{
+    fast_cpu = fast != 0;
+    if (m.hw)
+        set_frame_cycles();
+}
+
 static void CPS_HOT(update_irq)(void)
 {
     int level = 0;
@@ -143,6 +160,8 @@ static uint16_t CPS_HOT(in1)(void)
 static uint8_t CPS_HOT(in0)(void)
 {
     unsigned v = 0xff;
+    if (m.hw->qsound && (m.inputs & CPS_IN_TEST))
+        v &= ~0x40u; /* MAME's PORT_SERVICE_NO_TOGGLE(0x40) */
     if (m.changer)
     {
         /* MAME's sfzch port: buttons 5 and 6 and the pads' select buttons
@@ -224,6 +243,13 @@ static void map_pages(void)
     for (int p = 0; p < 3; p++)
         map_page(0x90 + p, m.gfxram + p * 0x8000, m.gfxram + p * 0x8000, 0xffff, 0, 0x10000, CPS_PG_GFXRAM);
     map_page(0xff, m.ram, m.ram, 0xffff, 0, 0x10000, CPS_PG_RAM);
+    if (m.hw->qsound)
+    {
+        /* the QSound board's (qsound_main_map): the sound ROM read, the
+         * shared RAM, players 3 and 4 and the EEPROM, all on the slow side */
+        map_page(0xf0, NULL, NULL, 0xffff, 0, 0, CPS_PG_QSOUND);
+        map_page(0xf1, NULL, NULL, 0xffff, 0, 0, CPS_PG_QSOUND);
+    }
 
     /* instruction fetches in the program's first 2 MB: 4 KB pages */
     for (int page = 0; page < CPS_FETCH_PAGES; page++)
@@ -310,12 +336,51 @@ static unsigned CPS_HOT(cps_b_r)(unsigned offset)
 uint32_t cps_slow_count[256][2]; /* host harness: slow reads, writes per page */
 #endif
 
+/* the EEPROM's time: the 68000's cycles since the reset */
+static uint64_t CPS_HOT(eeprom_now)(void)
+{
+    return (uint64_t)m.frame * m.frame_cycles + cps_main_cycle_now();
+}
+
+/* 0xf00000-0xf1ffff on the QSound board (MAME's qsound_main_map) */
+static unsigned CPS_HOT(qsound_read)(unsigned a)
+{
+    const unsigned o = a & 0xffff;
+    if ((a & 0xff0000) == 0xf00000)
+    {
+        /* the sound CPU's ROM as it is (Slam Masters' protection); MAME
+         * reads 0 without its copy */
+        const unsigned k = o >> 1;
+        return m.hw->audio_raw && k < m.part_size[CPS_P_AUDIO] ? m.part[CPS_P_AUDIO][k] | 0xff00u : 0;
+    }
+    if (o >= 0x8000 && o < 0xa000)
+    {
+        cps_m68k_changes++; /* the Z80's side of it changes between frames: not a polling loop to skip */
+        return cps_qsound_ram_read(0, (o - 0x8000) >> 1) | 0xff00u;
+    }
+    if (o >= 0xe000)
+    {
+        cps_m68k_changes++;
+        return cps_qsound_ram_read(1, (o - 0xe000) >> 1) | 0xff00u;
+    }
+    if (o == 0xc000 || o == 0xc002)
+        return 0x00ff; /* players 3 and 4: none */
+    if (o == 0xc006)
+    {
+        cps_m68k_changes++;
+        return (unsigned)eeprom93c46_do(&m.eeprom, eeprom_now());
+    }
+    return 0;
+}
+
 static unsigned CPS_HOT(read_word)(unsigned a)
 {
 #ifndef PICO_ON_DEVICE
     cps_slow_count[(a >> 16) & 0xff][0]++;
 #endif
     const unsigned o = a & 0xffff;
+    if (cps_rd[(a >> 16) & 0xff].type == CPS_PG_QSOUND)
+        return qsound_read(a);
     if (cps_rd[(a >> 16) & 0xff].type != CPS_PG_IO)
         return 0;
     if (o < 0x08)
@@ -360,12 +425,30 @@ static void CPS_HOT(write_slow)(unsigned a, unsigned v, unsigned mask)
     cps_slow_count[(a >> 16) & 0xff][1]++;
 #endif
     const unsigned o = a & 0xffff;
+    if (cps_wr[(a >> 16) & 0xff].type == CPS_PG_QSOUND)
+    {
+        /* the shared RAM and the EEPROM's lines take the low byte; the coin
+         * control of players 3 and 4 (0xf1c004) is not kept */
+        if ((a & 0xff0000) == 0xf10000 && (mask & 0xff))
+        {
+            if (o >= 0x8000 && o < 0xa000)
+                cps_qsound_ram_write(0, (o - 0x8000) >> 1, (uint8_t)v);
+            else if (o >= 0xe000)
+                cps_qsound_ram_write(1, (o - 0xe000) >> 1, (uint8_t)v);
+            else if (o == 0xc006)
+                eeprom93c46_write(&m.eeprom, v & 1, (v >> 6) & 1, (v >> 7) & 1, eeprom_now());
+        }
+        cps_m68k_changes++;
+        return;
+    }
     if (cps_wr[(a >> 16) & 0xff].type != CPS_PG_IO)
         return;
     if (o >= 0x100 && o < 0x140)
         cps_a_w((o - 0x100) >> 1, v, mask);
     else if (o >= 0x140 && o < 0x180)
         combine(&m.cps_b[(o - 0x140) >> 1], v, mask);
+    else if (m.hw->qsound)
+        ; /* no sound latches on the QSound board */
     else if (o >= 0x180 && o < 0x188)
     {
         /* MAME's cps1_soundlatch_w: the low byte, or the high one alone */
@@ -449,9 +532,20 @@ static const hot_pages_t hot_pages[CPS_SET_COUNT] = {
     [CPS_SET_SF2HF] = {8, {46, 81, 4, 29, 28, 6, 80, 2}},
     [CPS_SET_MEGAMAN] = {8, {3, 0, 17, 30, 1, 29, 13, 14}},
     [CPS_SET_SFZCH] = {8, {16, 1, 19, 26, 0, 20, 25, 27}},
+    /* the QSound games: 4 pages, the sound CPU's hottest code the rest of
+     * the arena (cps_qsound_hot) */
+    [CPS_SET_WOF] = {4, {0, 93, 82, 1}},
+    [CPS_SET_DINO] = {4, {0, 20, 35, 24}},
+    [CPS_SET_PUNISHER] = {4, {0, 21, 20, 1}},
+    [CPS_SET_SLAMMAST] = {4, {64, 0, 65, 113}},
+    [CPS_SET_MBOMBRD] = {4, {64, 0, 68, 67}},
+    [CPS_SET_WOFCH] = {4, {0, 99, 1, 88}},
 };
 
-_Static_assert(CPS_RESERVED_BYTES == CPS_GFXRAM_BYTES + CPS_EMPTY_BYTES + CPS_STARS_BYTES, "cps1.h");
+_Static_assert(CPS_RESERVED_BYTES ==
+                   CPS_GFXRAM_BYTES + CPS_EMPTY_BYTES + CPS_STARS_BYTES + CPS_EVENTS_BYTES + CPS_QSOUND_BYTES,
+               "cps1.h");
+_Static_assert(sizeof(cps_event_t) * CPS_MAX_EVENTS == CPS_EVENTS_BYTES, "cps1.h");
 
 int cps_reserve(cps_alloc_fn slow)
 {
@@ -461,7 +555,9 @@ int cps_reserve(cps_alloc_fn slow)
         m.empty = (uint8_t *)slow(CPS_EMPTY_BYTES);
     if (!m.stars)
         m.stars = (uint8_t *)slow(CPS_STARS_BYTES);
-    return m.gfxram && m.empty && m.stars;
+    if (!m.events)
+        m.events = (cps_event_t *)slow(CPS_EVENTS_BYTES);
+    return m.gfxram && m.empty && m.stars && m.events && cps_qsound_reserve(slow);
 }
 
 int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const uint32_t *part_sizes,
@@ -481,9 +577,7 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
     m.dial_on = (cps_sets[set].controls & CPS_CTRL_DIAL) != 0;
     m.six_buttons = cps_sets[set].buttons >= 5 && m.hw->in2_addr; /* not the quiz games: button 4 on IN1 */
     m.changer = (cps_sets[set].controls & CPS_CTRL_CHANGER) != 0;
-    /* 512 pixels of the 8 MHz pixel clock a line */
-    m.line_cycles = m.hw->clock / 12500u;
-    m.frame_cycles = m.line_cycles * CPS_LINES;
+    set_frame_cycles();
 
     /* the graphics RAM and the transparent tiles' bits: once, kept across
      * sets */
@@ -505,6 +599,18 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
         if (!m.stars)
             return 0;
     }
+    if (!m.events)
+    {
+        m.events = slow ? (cps_event_t *)slow(CPS_EVENTS_BYTES) : NULL;
+        if (!m.events)
+            return 0;
+    }
+    if (m.hw->qsound)
+    {
+        if (!cps_qsound_start(slow))
+            return 0;
+        eeprom93c46_init(&m.eeprom, m.hw->clock);
+    }
 
     /* the hottest pages of the program ROM, copied into SRAM */
     nhot = 0;
@@ -522,6 +628,9 @@ int cps_start(cps_set_id_t set, int variant, const uint8_t *const *parts, const 
         hot_page[nhot++] = (uint16_t)(ro >> 12);
         m.fast_bytes += 4096;
     }
+    /* the QSound board's sound CPU: its hottest code, in what is left */
+    if (m.hw->qsound)
+        m.fast_bytes += cps_qsound_hot(fast);
 
     uint8_t dips[CPS_DIP_PORTS];
     cps_dip_defaults(set, variant, dips);
@@ -554,10 +663,26 @@ uint32_t cps_fast_bytes(void)
 const cps_stats_t *cps_stats(void)
 {
     m.stats.main_pc = m68k_get_reg(NULL, M68K_REG_PC);
-    m.stats.sound_pc = cps_sound_pc();
+    m.stats.sound_pc = m.hw && m.hw->qsound ? cps_qsound_pc() : cps_sound_pc();
     extern uint32_t cps_m68k_spins;
     m.stats.m68k_spins = cps_m68k_spins;
     return &m.stats;
+}
+
+uint8_t *cps_eeprom(int *changed)
+{
+    if (m.set < 0 || !m.hw->qsound)
+    {
+        if (changed)
+            *changed = 0;
+        return NULL;
+    }
+    if (changed)
+    {
+        *changed = m.eeprom.dirty;
+        m.eeprom.dirty = 0;
+    }
+    return m.eeprom.cells;
 }
 
 void cps_set_dips(const uint8_t *ports)
@@ -590,6 +715,11 @@ void cps_reset(void)
     memset(&m.stats, 0, sizeof(m.stats));
     map_pages();
     cps_video_reset();
+    if (m.hw->qsound)
+    {
+        cps_qsound_reset();
+        eeprom93c46_reset(&m.eeprom); /* the cells kept */
+    }
     m68k_set_irq(0);
     m68k_pulse_reset();
 }
@@ -604,6 +734,8 @@ void CPS_HOT(cps_run_frame)(uint32_t inputs)
         return;
     m.inputs = inputs;
     m.nevents = 0;
+    if (m.hw->qsound)
+        cps_qsound_frame_begin();
     if (m.dial_on)
         dial_frame();
     CPS_PROF_START(t0);

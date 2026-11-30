@@ -156,16 +156,18 @@ static void finish(int r, uint8_t *p, uint32_t size)
         decode_gfx(p, size);
 }
 
+/* the part each region is: a set has the OKI6295's samples or the QSound's,
+ * never both */
 static const uint8_t region_part[CPS_R_COUNT] = {
-    [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX, [CPS_R_AUDIO] = CPS_P_AUDIO,
-    [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = 0xff,
+    [CPS_R_MAIN] = CPS_P_MAIN, [CPS_R_GFX] = CPS_P_GFX,    [CPS_R_AUDIO] = CPS_P_AUDIO,
+    [CPS_R_OKI] = CPS_P_OKI,   [CPS_R_QSOUND] = CPS_P_OKI, [CPS_R_DSP] = CPS_P_DSP,
 };
 
 uint32_t cps_part_size(cps_set_id_t set, int v, cps_part_t part)
 {
     const cps_hw_t *hw = &cps_sets[set].hw[v];
     for (int r = 0; r < CPS_R_COUNT; r++)
-        if (region_part[r] == (uint8_t)part)
+        if (region_part[r] == (uint8_t)part && hw->region_size[r])
             return hw->region_size[r];
     return 0;
 }
@@ -176,8 +178,7 @@ cps_files_t cps_parts_files(cps_set_id_t set, int v, unsigned part_mask)
     const cps_files_t all = cps_variant_files(set, v);
     cps_files_t mk = 0;
     for (int i = 0; i < s->nfiles; i++)
-        if ((all >> i & 1) && region_part[s->files[i].region] != 0xff &&
-            (part_mask >> region_part[s->files[i].region] & 1))
+        if ((all >> i & 1) && (part_mask >> region_part[s->files[i].region] & 1))
             mk |= (cps_files_t)1 << i;
     return mk;
 }
@@ -207,7 +208,7 @@ cps_files_t cps_load_parts(cps_set_id_t set, int v, const cps_io_t *io, const ch
     for (int r = 0; r < CPS_R_COUNT; r++)
     {
         c.size[r] = hw->region_size[r];
-        if (!c.size[r] || region_part[r] == 0xff || !(part_mask >> region_part[r] & 1))
+        if (!c.size[r] || !(part_mask >> region_part[r] & 1))
             continue;
         c.region[r] = (uint8_t *)alloc(c.size[r]);
         if (!c.region[r])

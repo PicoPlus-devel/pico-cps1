@@ -26,7 +26,12 @@ import re
 import sys
 
 REGIONS = {"maincpu": "CPS_R_MAIN", "gfx": "CPS_R_GFX", "audiocpu": "CPS_R_AUDIO", "oki": "CPS_R_OKI",
-           "qsound": "CPS_R_QSOUND"}
+           "qsound": "CPS_R_QSOUND", "dsp": "CPS_R_DSP"}
+# The QSound board's DSP has a ROM of its own, which MAME loads with the
+# device (qsoundhle.cpp, from qsound.zip), not with the games: a file of
+# every QSound set here, found in qsound.zip next to the game's zip. The
+# whole file is loaded; the DSP reads its first 4096 words.
+QSOUND_DSP = ("dl-1425.bin", 0xd6cf5ef5, 0x6000)
 IGNORED_REGIONS = {"aboardplds", "bboardplds", "cboardplds", "dboardplds", "plds", "patchpld", "user1", "user2",
                    "patch", "stars", "audiorom_raw"}
 KINDS = {"ROM_LOAD": "CPS_LD_BYTE", "ROM_LOAD16_BYTE": "CPS_LD_16BYTE", "ROM_LOAD16_WORD": "CPS_LD_16WORD",
@@ -36,6 +41,10 @@ KINDS = {"ROM_LOAD": "CPS_LD_BYTE", "ROM_LOAD16_BYTE": "CPS_LD_16BYTE", "ROM_LOA
 CLOCKS = {"cps1_10MHz": 10000000, "forgottn": 10000000, "ganbare": 10000000, "sf2cems6": 10000000,
           "cps1_12MHz": 12000000, "pang3": 12000000, "qsound": 12000000, "wofhfh": 12000000, "sf2m3": 12000000,
           "sf2m10": 12000000, "varthb2": 12000000, "varthb3": 12000000}
+
+# the QSound board's sound CPU: its Kabuki keys, by MAME's init (kabuki.cpp)
+KABUKI = {"init_wof": "CPS_KABUKI_WOF", "init_dino": "CPS_KABUKI_DINO", "init_punisher": "CPS_KABUKI_PUNISHER",
+          "init_slammast": "CPS_KABUKI_SLAMMAST"}
 
 GFXTYPE = {"GFXTYPE_SPRITES": 1, "GFXTYPE_SCROLL1": 2, "GFXTYPE_SCROLL2": 4, "GFXTYPE_SCROLL3": 8,
            "GFXTYPE_STARS": 16}
@@ -66,12 +75,12 @@ def parse_roms(src):
         region = None
         for line in body.splitlines():
             line = line.strip()
-            r = re.match(r'ROM_REGION\w*\(\s*([^,]+),\s*"(\w+)"\s*,\s*([^)]*)\)', line)
+            r = re.match(r'ROM_REGION\w*\s*\(\s*([^,]+),\s*"(\w+)"\s*,\s*([^)]*)\)', line)
             if r:
                 region = r.group(2)
                 regions[region] = (num(r.group(1)), r.group(3).strip())
                 continue
-            f = re.match(r'(ROM_LOAD\w*)\(\s*"([^"]+)",\s*([^,]+),\s*([^,]+),\s*'
+            f = re.match(r'(ROM_LOAD\w*)\s*\(\s*"([^"]+)",\s*([^,]+),\s*([^,]+),\s*'
                          r'((?:BAD_DUMP\s+)?CRC\(([0-9a-fA-F]+)\)|NO_DUMP)', line)
             if f:
                 if region in IGNORED_REGIONS:
@@ -84,7 +93,7 @@ def parse_roms(src):
                 files.append([region, f.group(1), f.group(2), num(f.group(3)), num(f.group(4)),
                               int(f.group(6), 16), []])
                 continue
-            c = re.match(r"ROM_CONTINUE\(\s*([^,]+),\s*([^)]+)\)", line)
+            c = re.match(r"ROM_CONTINUE\s*\(\s*([^,]+),\s*([^)]+)\)", line)
             if c:
                 files[-1][6].append((num(c.group(1)), num(c.group(2))))
                 continue
@@ -182,6 +191,9 @@ def main():
         sizes, stars = [], []
         for vi, s in enumerate(sets):
             files, regions = roms[s]
+            if games[s]["machine"] == "qsound":
+                files = files + [["dsp", "ROM_LOAD", QSOUND_DSP[0], 0, QSOUND_DSP[2], QSOUND_DSP[1], []]]
+                regions = dict(regions, dsp=(QSOUND_DSP[2], "0"))
             rsz = {}
             for region, (size, flags, *_) in regions.items():
                 if region in REGIONS:
@@ -249,15 +261,21 @@ def main():
                 used_mappers.append(mp)
             if g["machine"] not in CLOCKS:
                 raise SystemExit("%s: machine %s" % (s, g["machine"]))
-            if g["init"] != "empty_init":
+            qsound = "0"
+            if g["machine"] == "qsound":
+                if g["init"] not in KABUKI:
+                    raise SystemExit("%s: QSound without the Kabuki keys (%s)" % (s, g["init"]))
+                qsound = KABUKI[g["init"]]
+            elif g["init"] != "empty_init":
                 raise SystemExit("%s: init %s not supported" % (s, g["init"]))
+            raw = 1 if "audiorom_raw" in roms[s][1] else 0
             rs = sizes[vi]
             regs = ", ".join("[%s] = 0x%x" % (REGIONS[r], rs[r][0]) for r in REGIONS if r in rs)
             ff = " | ".join("(1u << %s)" % REGIONS[r] for r in REGIONS if r in rs and rs[r][1]) or "0"
             body.append("    /* %s: %s (%s, %s) */" % (s, g["title"], g["machine"], g["rot"]))
-            body.append("    {%d, &cpsb_%s, &%s, 0x%02x, 0x%02x, 0x%02x, 0x%02x, {%s}, %s, %d, 0x%06x}," %
+            body.append("    {%d, &cpsb_%s, &%s, 0x%02x, 0x%02x, 0x%02x, 0x%02x, {%s}, %s, %d, 0x%06x, %s, %d}," %
                         (CLOCKS[g["machine"]], cb, mp, extra[0], extra[1], extra[2], extra[3], regs, ff,
-                         stars[vi] is not None, stars[vi] or 0))
+                         stars[vi] is not None, stars[vi] or 0, qsound, raw))
             ports, ctrl = cps1_inputs.resolve(g["input"], macros, blocks)
             if ctrl0 is None:
                 ctrl0 = ctrl
