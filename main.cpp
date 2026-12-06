@@ -84,6 +84,16 @@
 // the display's timing (rowSentUs). A vertical game's upright picture is a
 // 224x384 framebuffer, its rows scaled to the display's 480 lines.
 #define DRAW_BAND 16
+
+#if FRENS_LCD
+// HDMI reads a row just after it has been drawn; the SPI LCD (FRENS_LCD) reads
+// the framebuffer at any moment, a column at a time. A band of the raster view
+// drawn straight into the framebuffer, layer by layer, would show half drawn
+// there (little blocks without the layers in front), so on the LCD it is drawn
+// here and copied into the framebuffer in whole rows. (The turned views are
+// drawn in cells and copied already: cps_render_view.)
+static uint16_t __attribute__((aligned(4))) bandBuf[DRAW_BAND * CPS_W];
+#endif
 #define PIC_Y ((SCREENHEIGHT - CPS_H) / 2)
 
 #define SAMPLERATE 44100
@@ -185,7 +195,7 @@ static cps_pads_t pads;
         [MOPT_FONT_COLOR] = 0,                                                            \
         [MOPT_FONT_BACK_COLOR] = 0,                                                       \
         [MOPT_FRUITJAM_VUMETER] = ENABLE_VU_METER,                                        \
-        [MOPT_FRUITJAM_VOLUME_CONTROL] = (HW_CONFIG == 8),                                \
+        [MOPT_FRUITJAM_VOLUME_CONTROL] = (HW_CONFIG == 8 || HW_CONFIG == 19),             \
         [MOPT_DMG_PALETTE] = 0,            /* Game Boy */                                 \
         [MOPT_BORDER_MODE] = 0,            /* Game Boy */                                 \
         [MOPT_RAPID_FIRE_ON_A] = 1,        /* A: button 1 (attack) */                     \
@@ -2125,9 +2135,11 @@ static void drawFps()
 {
     char s[3] = {(char)('0' + (fps / 10) % 10), (char)('0' + fps % 10), 0};
     screenText(0, 0, s, rgb(255, 255, 255), rgb(0, 0, 0));
+#if FRENS_HDMI // the LCD (FRENS_LCD) has no resyncs
     const int n = get_video_output_resync_count();
     char r[3] = {'R', (char)(n < 10 ? '0' + n : '+'), 0};
     screenText(0, 1, r, rgb(255, 255, 255), rgb(0, 0, 0));
+#endif
 }
 
 static void __noinline __not_in_flash_func(presentFrame)()
@@ -2196,7 +2208,15 @@ static void __noinline __not_in_flash_func(presentFrame)()
             if (view)
                 cps_render_view(view, fbLine(y), upright ? CPS_H : CPS_W, y, y + n);
             else
+            {
+#if FRENS_LCD
+                cps_render_rows(bandBuf, CPS_W, y, y + n);
+                for (int i = 0; i < n; i++)
+                    memcpy(fbLine(y + i), bandBuf + i * CPS_W, CPS_W * sizeof(uint16_t));
+#else
                 cps_render_rows(fbLine(y), CPS_W, y, y + n);
+#endif
+            }
 #if CPS_FRAME_STATS
             if (!behind && band < 16)
             {

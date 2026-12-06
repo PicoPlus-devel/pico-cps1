@@ -13,6 +13,11 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 
 # Changelog
 
+## Next release
+
+- **Adafruit Fruit Jam Touch Deck.** The games now run on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor, with sound from the speaker or the headphone jack of the Fruit Jam. *Tate mode* works with the Fruit Jam turned on its side. See [Fruit Jam Touch Deck](https://github.com/PicoPlus-devel/pico-cps1#fruit-jam-touch-deck) in the readme.
+- **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
+
 ## v0.1
 
 - First release, with 36 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition*, *Street Fighter II': Hyper Fighting*, *Mega Man: The Power Battle*, *Street Fighter Zero* (CPS Changer), and the QSound games *Warriors of Fate*, *Cadillacs and Dinosaurs*, *The Punisher*, *Saturday Night Slam Masters*, *Muscle Bomber Duo* and *Tenchi wo Kurau II* (CPS Changer), the quiz games *Quiz & Dragons*, *Capcom World 2* and *Quiz Tonosama no Yabou 2*, and *Pokonyan! Balloon*, *Gulun.Pa!* (prototype), *Pang! 3* and *Ganbare! Marine Kun*. The QSound games also need MAME's `qsound.zip` next to their zip.
@@ -41,6 +46,7 @@ Wiring and assembly are the same as for the NES emulator; see the [pico-infonesP
 | Board | Binary |
 |:--|:--|
 | Adafruit Fruit Jam | [picoCPS1_AdafruitFruitJam_arm_piousb.uf2](https://github.com/PicoPlus-devel/pico-cps1/releases/latest/download/picoCPS1_AdafruitFruitJam_arm_piousb.uf2) |
+| Adafruit Fruit Jam with the Fruit Jam Touch Deck | [picoCPS1_AdafruitFruitJamTouchDeck_arm_piousb.uf2](https://github.com/PicoPlus-devel/pico-cps1/releases/latest/download/picoCPS1_AdafruitFruitJamTouchDeck_arm_piousb.uf2) |
 | Adafruit Feather RP2350 with TLV320DAC3100 | [picoCPS1_AdafruitFeatherRP2350_TLV320DAC3100_arm_piousb.uf2](https://github.com/PicoPlus-devel/pico-cps1/releases/latest/download/picoCPS1_AdafruitFeatherRP2350_TLV320DAC3100_arm_piousb.uf2) |
 
 ### Breadboard
