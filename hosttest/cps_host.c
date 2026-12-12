@@ -71,9 +71,11 @@
  *   --scale N      window size, N times the picture (default 3)
  *   --mute         no sound output; paced on a timer
  * The keys are those of a USB keyboard on the board, mapped as on the board
- * (cps_input.c): arrows joystick, V shoots left, X shoots right, Z or C jumps,
- * A coin (when released), S start; also MAME's 5 coin, 1 start, 2 two player
- * start. A+S resets the game (the board opens its settings menu). Space
+ * (cps_input.c, a keyboard plays as a NES pad with a diamond of four): arrows
+ * joystick, Z button 1 (attack), X or C button 2 (jump), V button 3 in the
+ * games with three, else button 1, Q or W button 3 (Street Fighter: by
+ * position, see the README), A coin (when released), S start; also MAME's 5
+ * coin, 1 start, 2 two player start. A+S resets the game (the board opens its settings menu). Space
  * pauses, N steps a frame while paused, Tab (held) fast-forwards, F12 dumps
  * the frame on screen, Esc quits.
  *
@@ -724,7 +726,8 @@ int main(int argc, char **argv)
     for (int f = 0; f < frames && !quit; f++)
     {
         int settings = 0, fps = 0;
-        uint32_t in = cps_pads_map(&pads, pad, 0, si->buttons, si->controls, 0, &settings, &fps);
+        uint32_t in = cps_pads_map(&pads, pad | CPS_PAD_DIAMOND, 0, cps_pads_roles(pad, 0), 0, si->buttons, si->controls,
+                                   0, &settings, &fps);
         if (settings)
         {
             printf("frame %d: SELECT+START: reset\n", f);

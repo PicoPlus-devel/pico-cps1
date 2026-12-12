@@ -1,10 +1,26 @@
 /*
  * The controllers onto the cabinet, shared by the board (main.cpp) and the
- * host harness, so that both behave the same:
+ * host harness, so that both behave the same.
+ *
+ * The games with up to three buttons read the face buttons by role
+ * (cps_pads_roles()), named here as a pad with four face buttons has them in
+ * the SNES button layout, as Super Ghouls'n Ghosts has them on the SNES:
  *
  *   d-pad        joystick (8-way, or 4-way for the games that have one)
- *   Y or A       button 1 (Ghouls'n Ghosts: attack)
- *   B or X       button 2 (jump)
+ *   Y            button 1 (Ghouls'n Ghosts: attack)
+ *   B            button 2 (jump); in a game with one button (Pang! 3),
+ *                button 1
+ *   A            button 3 in the games that play it (CPS_CTRL_3B: Mega Man,
+ *                the weapon); else button 1, as Y
+ *   X            as B
+ *   L, R         button 3 in those games, as a Mega Drive pad's C and Z
+ *
+ * A pad with two face buttons (NES), a Mega Drive pad or a keyboard plays Y
+ * on its B and B on its A, so that B attacks and A jumps; so does a pad with
+ * four in the NES button layout (the Button Layout setting, NES by default),
+ * which plays A on its Y.
+ *
+ * The other games read the pad's own buttons, by position:
  *   Forgotten Worlds, which has a rotary dial and one button: Y turns the
  *   aim counterclockwise, A clockwise, B or X fires (as the Mega Drive
  *   version has them: the left and right buttons turn, the middle one
@@ -15,19 +31,19 @@
  *   buttons the punches on X, Y and Z, the kicks on A, B and C.
  *   The quiz games, four answer buttons: Y, X, A and B (clockwise from
  *   the left); on a Mega Drive pad A, B, C and X.
- *   Pang! 3, one button: any face button fires.
  *   Ganbare! Marine Kun: up and down press the service switch, which moves
  *   through the game's own test menu (START confirms there).
+ * And in every game:
  *   SELECT       coin, when released, unless another button was pressed
  *                while it was held (SELECT + START opens the settings menu)
  *   START        1 player start; START on the second controller: 2 players
- *   START + A    shows or hides the frame rate
+ *   START + A    shows or hides the frame rate; while START is held, the
+ *                face buttons do not play
  *
- * Buttons by position: Y and B are the left and the bottom face buttons, as
- * Super Ghouls'n Ghosts has them on the SNES; A and X, the right and the top,
- * do the same. The second controller plays player 2; its SELECT inserts a
- * coin in the second slot, the same way. Rapid fire, when set for A: 4
- * frames pressed, 4 released.
+ * The second controller plays player 2; its SELECT inserts a coin in the
+ * second slot, the same way. Rapid fire, when set (Rapid Fire on B, named for
+ * a NES pad), applies to Y in the games with up to three buttons: 4 frames
+ * pressed, 4 released.
  */
 #ifndef CPS_INPUT_H
 #define CPS_INPUT_H
@@ -74,11 +90,19 @@ typedef struct
  * released (after the settings menu, which returns with buttons still down). */
 void cps_pads_reset(cps_pads_t *s);
 
+/* A pad's buttons by role (see above): as they are for a pad with four face
+ * buttons in the SNES button layout (snes_layout), else B plays Y, A plays B
+ * and Y plays A. The other bits stay as they are. */
+uint32_t cps_pads_roles(uint32_t pad, int snes_layout);
+
 /* One frame: the two controllers to CPS_IN_* bits, for a game with `buttons`
- * buttons and the controls `controls` (CPS_CTRL_*). *settings is set when
- * SELECT + START was pressed, *fps when START + A was. */
-uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int controls, int rapid_a, int *settings,
-                      int *fps);
+ * buttons and the controls `controls` (CPS_CTRL_*). p1 and p2 are the pads'
+ * own buttons (coin, start, the menu, the games that read them by position),
+ * with CPS_PAD_DIAMOND; g1 and g2 the same by role (cps_pads_roles(), for
+ * each pad), which the games with up to three buttons play. *settings is set
+ * when SELECT + START was pressed, *fps when START + A was. */
+uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, uint32_t g1, uint32_t g2, int buttons, int controls,
+                      int rapid, int *settings, int *fps);
 
 #ifdef __cplusplus
 }
