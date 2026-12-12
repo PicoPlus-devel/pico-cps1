@@ -246,6 +246,12 @@ target_compile_definitions(${projectname} PUBLIC
     ENABLEDVI=1
     FRENS_FORCE_USB_MSC_IN_SETTINGS=1   # no ROM browser: offer USB drive mode in the in-game settings
     I2S_AUDIO_RING_SIZE=2048            # room for the audio cushion and a whole frame, see pushAudio() in main.cpp
+    # The flash part (main.cpp) ends where the chip itself says it does
+    # (storage_get_flash_jedec_id()); the board header may set less, e.g. 4 MB
+    # for pico2 on the 16 MB Pimoroni Pico Plus 2 (HW_CONFIG 2). The SDK's
+    # flash_range_erase/program hard_assert against this, in release builds
+    # too, so it is the most XIP can reach. Spelled as BootPartition.cmake does.
+    PICO_FLASH_SIZE_BYTES=0x1000000
 )
 
 # ---------------------------------------------------------------------------

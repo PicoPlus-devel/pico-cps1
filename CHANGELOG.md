@@ -15,6 +15,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. I
 
 ## Next release
 
+- **Copying a game into flash.** On boards other than the Fruit Jam, such as a Pimoroni Pico Plus 2, copying a game into flash could stop the board once the copy passed the first 4 MB of flash. This is fixed.
 - **Adafruit Fruit Jam Touch Deck.** The games now run on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor, with sound from the speaker or the headphone jack of the Fruit Jam. *Tate mode* works with the Fruit Jam turned on its side. See [Fruit Jam Touch Deck](https://github.com/PicoPlus-devel/pico-cps1#fruit-jam-touch-deck) in the readme.
 - **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
 - **Button layout.** A NES controller now uses B for button 1 (attack) and A for button 2 (jump). Controllers with four face buttons follow the new *Button Layout* setting, as in pico-infonesPlus. NES, the default, uses the bottom button for button 1, the right one for button 2 and the left one for button 3. SNES uses Y, B and A, as Super Ghouls'n Ghosts on the SNES (Mega Man: shoot, jump and change weapon). The Street Fighter games, the quiz games and Forgotten Worlds keep their layout. Rapid fire follows button 1 and is now called *Rapid Fire on B*.
