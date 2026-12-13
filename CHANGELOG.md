@@ -1,6 +1,6 @@
 # pico-cps1
 
-An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
+An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
 
 # General Info
 
