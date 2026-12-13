@@ -13,7 +13,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 
 # Changelog
 
-## Next release
+## v0.2
 
 - **Copying a game into flash.** On boards other than the Fruit Jam, such as a Pimoroni Pico Plus 2, copying a game into flash could stop the board once the copy passed the first 4 MB of flash. This is fixed.
 - **Adafruit Fruit Jam Touch Deck.** The games now run on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor, with sound from the speaker or the headphone jack of the Fruit Jam. *Tate mode* works with the Fruit Jam turned on its side. See [Fruit Jam Touch Deck](https://github.com/PicoPlus-devel/pico-cps1#fruit-jam-touch-deck) in the readme.
