@@ -40,9 +40,10 @@ if(PICO_PLATFORM STREQUAL "rp2040")
     message(FATAL_ERROR
         "picoCPS1 is RP2350-only - build with './bld.sh -2 -c <HW_CONFIG>'.")
 endif()
-if(GPIOHSTXD0 EQUAL 0)
+# The LCD of HW_CONFIG 19 (FRENS_LCD) has the same framebuffer and clock.
+if(GPIOHSTXD0 EQUAL 0 AND NOT FRENS_LCD)
     message(FATAL_ERROR
-        "picoCPS1 needs a board with HSTX video output (HW_CONFIG 2, 5, 8, 13, 14, 15, 17 or 18).")
+        "picoCPS1 needs a board with HSTX video output or the Fruit Jam Touch Deck (HW_CONFIG 2, 5, 8, 13, 14, 15, 17, 18 or 19).")
 endif()
 
 add_definitions(-DNDEBUG)
@@ -245,6 +246,12 @@ target_compile_definitions(${projectname} PUBLIC
     ENABLEDVI=1
     FRENS_FORCE_USB_MSC_IN_SETTINGS=1   # no ROM browser: offer USB drive mode in the in-game settings
     I2S_AUDIO_RING_SIZE=2048            # room for the audio cushion and a whole frame, see pushAudio() in main.cpp
+    # The flash part (main.cpp) ends where the chip itself says it does
+    # (storage_get_flash_jedec_id()); the board header may set less, e.g. 4 MB
+    # for pico2 on the 16 MB Pimoroni Pico Plus 2 (HW_CONFIG 2). The SDK's
+    # flash_range_erase/program hard_assert against this, in release builds
+    # too, so it is the most XIP can reach. Spelled as BootPartition.cmake does.
+    PICO_FLASH_SIZE_BYTES=0x1000000
 )
 
 # ---------------------------------------------------------------------------

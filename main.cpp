@@ -84,6 +84,16 @@
 // the display's timing (rowSentUs). A vertical game's upright picture is a
 // 224x384 framebuffer, its rows scaled to the display's 480 lines.
 #define DRAW_BAND 16
+
+#if FRENS_LCD
+// HDMI reads a row just after it has been drawn; the SPI LCD (FRENS_LCD) reads
+// the framebuffer at any moment, a column at a time. A band of the raster view
+// drawn straight into the framebuffer, layer by layer, would show half drawn
+// there (little blocks without the layers in front), so on the LCD it is drawn
+// here and copied into the framebuffer in whole rows. (The turned views are
+// drawn in cells and copied already: cps_render_view.)
+static uint16_t __attribute__((aligned(4))) bandBuf[DRAW_BAND * CPS_W];
+#endif
 #define PIC_Y ((SCREENHEIGHT - CPS_H) / 2)
 
 #define SAMPLERATE 44100
@@ -185,11 +195,11 @@ static cps_pads_t pads;
         [MOPT_FONT_COLOR] = 0,                                                            \
         [MOPT_FONT_BACK_COLOR] = 0,                                                       \
         [MOPT_FRUITJAM_VUMETER] = ENABLE_VU_METER,                                        \
-        [MOPT_FRUITJAM_VOLUME_CONTROL] = (HW_CONFIG == 8),                                \
+        [MOPT_FRUITJAM_VOLUME_CONTROL] = (HW_CONFIG == 8 || HW_CONFIG == 19),             \
         [MOPT_DMG_PALETTE] = 0,            /* Game Boy */                                 \
         [MOPT_BORDER_MODE] = 0,            /* Game Boy */                                 \
-        [MOPT_RAPID_FIRE_ON_A] = 1,        /* A: button 1 (attack) */                     \
-        [MOPT_RAPID_FIRE_ON_B] = 0,                                                       \
+        [MOPT_RAPID_FIRE_ON_A] = 0,                                                       \
+        [MOPT_RAPID_FIRE_ON_B] = 1,        /* NES B: button 1 (attack) */                 \
         [MOPT_AUTO_INSERT_FDS_DISK_A] = 0, /* Famicom Disk System */                      \
         [MOPT_AUTO_SWAP_FDS_DISK] = 0,     /* Famicom Disk System */                      \
         [MOPT_FDS_DISK_SWAP] = 0,          /* Famicom Disk System */                      \
@@ -206,7 +216,7 @@ static cps_pads_t pads;
         [MOPT_MENU_OVERSCAN] = 0, /* shown regardless: listed below the menu colors */    \
         [MOPT_GENESIS_PAD] = 0,   /* Genesis */                                           \
         [MOPT_NES_PALETTE] = 0,   /* NES */                                               \
-        [MOPT_BUTTON_LAYOUT] = 0, /* NES */                                               \
+        [MOPT_BUTTON_LAYOUT] = 1, /* NES or SNES: pads with four face buttons */          \
         [MOPT_TATE_MODE] = 0,     /* only for a vertical game (startSet) */               \
         [MOPT_DISABLE_PSRAM] = 0, /* the games need PSRAM */                              \
     }
@@ -2125,9 +2135,11 @@ static void drawFps()
 {
     char s[3] = {(char)('0' + (fps / 10) % 10), (char)('0' + fps % 10), 0};
     screenText(0, 0, s, rgb(255, 255, 255), rgb(0, 0, 0));
+#if FRENS_HDMI // the LCD (FRENS_LCD) has no resyncs
     const int n = get_video_output_resync_count();
     char r[3] = {'R', (char)(n < 10 ? '0' + n : '+'), 0};
     screenText(0, 1, r, rgb(255, 255, 255), rgb(0, 0, 0));
+#endif
 }
 
 static void __noinline __not_in_flash_func(presentFrame)()
@@ -2196,7 +2208,15 @@ static void __noinline __not_in_flash_func(presentFrame)()
             if (view)
                 cps_render_view(view, fbLine(y), upright ? CPS_H : CPS_W, y, y + n);
             else
+            {
+#if FRENS_LCD
+                cps_render_rows(bandBuf, CPS_W, y, y + n);
+                for (int i = 0; i < n; i++)
+                    memcpy(fbLine(y + i), bandBuf + i * CPS_W, CPS_W * sizeof(uint16_t));
+#else
                 cps_render_rows(fbLine(y), CPS_W, y, y + n);
+#endif
+            }
 #if CPS_FRAME_STATS
             if (!behind && band < 16)
             {
@@ -2361,41 +2381,56 @@ static bool megaDrivePad(const io::GamePadState &gp)
     return n && (!strcmp(n, "GM1") || !strcmp(n, "GM2") || !strcmp(n, "MD"));
 }
 
-// The two players' controllers. Player 1: the first USB pad, the first GPIO
-// pad and the Wii pad; player 2: the second USB pad and the second GPIO pad.
-static void readPads(uint16_t wii, uint32_t *p1, uint32_t *p2)
+// The two players' controllers: *p1 and *p2 the pads' own buttons (coin,
+// start, the menu, the games that read them by position), *g1 and *g2 by
+// role, which the games with up to three buttons play (cps_pads_roles(): the
+// Button Layout setting applies to the pads with four face buttons).
+// Player 1: the first USB pad, the first GPIO pad and the Wii pad; player 2:
+// the second USB pad and the second GPIO pad.
+static void readPads(uint16_t wii, uint32_t *p1, uint32_t *p2, uint32_t *g1, uint32_t *g2)
 {
     typedef io::GamePadState::Button B;
-    uint32_t a = 0, b = 0;
+    const int snesLayout = settings.flags.snesButtonLayout;
+    uint32_t a = 0, b = 0, ga = 0, gb = 0;
+    // One pad: its buttons, and the same by role.
+    auto add = [snesLayout](uint32_t &p, uint32_t &g, uint32_t buttons, bool fourFaceButtons) {
+        const uint32_t bits = padBits(buttons);
+        p |= bits;
+        g |= cps_pads_roles(bits, snesLayout && fourFaceButtons);
+    };
     auto &gp = io::getCurrentGamePadState(0);
     if (gp.connected)
-        a |= gp.buttons;
+        add(a, ga, gp.buttons, gp.snesFaceButtons);
     auto &gp2 = io::getCurrentGamePadState(1);
     if (gp2.connected)
-        b |= gp2.buttons;
+        add(b, gb, gp2.buttons, gp2.snesFaceButtons);
 #if NES_PIN_CLK != -1
-    a |= nespadGameBits(nespad_states_ext[0], nespad_padtype[0]);
+    add(a, ga, nespadGameBits(nespad_states_ext[0], nespad_padtype[0]), nespad_padtype[0] == NESPAD_TYPE_SNES);
 #endif
 #if NES_PIN_CLK_1 != -1
-    b |= nespadGameBits(nespad_states_ext[1], nespad_padtype[1]);
+    add(b, gb, nespadGameBits(nespad_states_ext[1], nespad_padtype[1]), nespad_padtype[1] == NESPAD_TYPE_SNES);
 #endif
-    if (wii & (1u << 0)) a |= B::A;
-    if (wii & (1u << 1)) a |= B::B;
-    if (wii & (1u << 2)) a |= B::SELECT;
-    if (wii & (1u << 3)) a |= B::START;
-    if (wii & (1u << 4)) a |= B::UP;
-    if (wii & (1u << 5)) a |= B::DOWN;
-    if (wii & (1u << 6)) a |= B::LEFT;
-    if (wii & (1u << 7)) a |= B::RIGHT;
-    if (wii & (1u << 8)) a |= B::X;
-    if (wii & (1u << 9)) a |= B::Y;
-    if (wii & (1u << 10)) a |= B::L;
-    if (wii & (1u << 11)) a |= B::R;
+    uint32_t w = 0;
+    if (wii & (1u << 0)) w |= B::A;
+    if (wii & (1u << 1)) w |= B::B;
+    if (wii & (1u << 2)) w |= B::SELECT;
+    if (wii & (1u << 3)) w |= B::START;
+    if (wii & (1u << 4)) w |= B::UP;
+    if (wii & (1u << 5)) w |= B::DOWN;
+    if (wii & (1u << 6)) w |= B::LEFT;
+    if (wii & (1u << 7)) w |= B::RIGHT;
+    if (wii & (1u << 8)) w |= B::X;
+    if (wii & (1u << 9)) w |= B::Y;
+    if (wii & (1u << 10)) w |= B::L;
+    if (wii & (1u << 11)) w |= B::R;
+    add(a, ga, w, true); // the Wii Classic controller has four, as pico-infonesPlus takes it
     // the face buttons' layout (the six-button games): the Mega Drive's two
     // rows for its pads, else a diamond (SNES, PlayStation, Xbox, the GPIO
     // pads, the Wii Classic controller, a keyboard)
-    *p1 = padBits(a) | (gp.connected && megaDrivePad(gp) ? 0 : CPS_PAD_DIAMOND);
-    *p2 = padBits(b) | (gp2.connected && megaDrivePad(gp2) ? 0 : CPS_PAD_DIAMOND);
+    *p1 = a | (gp.connected && megaDrivePad(gp) ? 0 : CPS_PAD_DIAMOND);
+    *p2 = b | (gp2.connected && megaDrivePad(gp2) ? 0 : CPS_PAD_DIAMOND);
+    *g1 = ga;
+    *g2 = gb;
 }
 
 // ---------------------------------------------------------------------------
@@ -2605,11 +2640,11 @@ static void processPerFrame()
     wii = wiipad_read(); // boards without the Wii port do not link wiipad at all
 #endif
 
-    uint32_t p1 = 0, p2 = 0;
-    readPads(wii, &p1, &p2);
+    uint32_t p1 = 0, p2 = 0, g1 = 0, g2 = 0;
+    readPads(wii, &p1, &p2, &g1, &g2);
     int settingsCombo = 0, fpsToggle = 0;
     const cps_set_info_t *rs = &cps_sets[running >= 0 ? running : 0];
-    const uint32_t in = cps_pads_map(&pads, p1, p2, rs->buttons, rs->controls, settings.flags.rapidFireOnA,
+    const uint32_t in = cps_pads_map(&pads, p1, p2, g1, g2, rs->buttons, rs->controls, settings.flags.rapidFireOnB,
                                      &settingsCombo, &fpsToggle);
     if (fpsToggle)
         settings.flags.displayFrameRate = !settings.flags.displayFrameRate;

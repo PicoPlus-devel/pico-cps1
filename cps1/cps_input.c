@@ -38,9 +38,26 @@ static uint32_t four_way(uint32_t in, uint32_t *prev)
     return (in & ~(uint32_t)DIRS) | w;
 }
 
-/* A player's pad on the cabinet's controls (see cps_input.h); *dial: the
- * dial turned (bit 0 counterclockwise, 1 clockwise) for a game with one. */
-static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int rapid_phase, unsigned *dial)
+uint32_t cps_pads_roles(uint32_t pad, int snes_layout)
+{
+    if (snes_layout)
+        return pad;
+    uint32_t r = pad & ~(uint32_t)(CPS_PAD_A | CPS_PAD_B | CPS_PAD_Y);
+    if (pad & CPS_PAD_B)
+        r |= CPS_PAD_Y;
+    if (pad & CPS_PAD_A)
+        r |= CPS_PAD_B;
+    if (pad & CPS_PAD_Y)
+        r |= CPS_PAD_A;
+    return r;
+}
+
+/* A player's pad on the cabinet's controls (see cps_input.h): pad its own
+ * buttons (with CPS_PAD_DIAMOND), role the same by role (cps_pads_roles());
+ * *dial: the dial turned (bit 0 counterclockwise, 1 clockwise) for a game
+ * with one. */
+static uint32_t player(uint32_t pad, uint32_t role, int buttons, int controls, int rapid, int rapid_phase,
+                       unsigned *dial)
 {
     uint32_t in = 0;
     if (pad & CPS_PAD_RIGHT)
@@ -90,21 +107,23 @@ static uint32_t player(uint32_t pad, int buttons, int controls, int rapid_a, int
                 in |= cab[i];
         return in;
     }
-    const int a = (pad & CPS_PAD_A) && (!rapid_a || rapid_phase);
-    if (pad & CPS_PAD_Y || a)
+    /* up to three buttons: by role */
+    if ((role & CPS_PAD_Y) && (!rapid || rapid_phase))
         in |= CPS_IN_B1;
     /* one button (Pang! 3): every face button */
-    if (pad & (CPS_PAD_B | CPS_PAD_X))
+    if (role & (CPS_PAD_B | CPS_PAD_X))
         in |= buttons >= 2 ? CPS_IN_B2 : CPS_IN_B1;
-    /* a third button: the shoulder buttons (as Mega Man X's weapon change
-     * on the SNES), a Mega Drive pad's C (and Z) */
-    if ((controls & CPS_CTRL_3B) && (pad & (CPS_PAD_L | CPS_PAD_R | CPS_PAD_C | CPS_PAD_Z)))
+    if (role & CPS_PAD_A)
+        in |= (controls & CPS_CTRL_3B) ? CPS_IN_B3 : CPS_IN_B1;
+    /* a third button also on the shoulder buttons (as Mega Man X's weapon
+     * change on the SNES), a Mega Drive pad's C (and Z) */
+    if ((controls & CPS_CTRL_3B) && (role & (CPS_PAD_L | CPS_PAD_R | CPS_PAD_C | CPS_PAD_Z)))
         in |= CPS_IN_B3;
     return in;
 }
 
-uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int controls, int rapid_a, int *settings,
-                      int *fps)
+uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, uint32_t g1, uint32_t g2, int buttons, int controls,
+                      int rapid, int *settings, int *fps)
 {
     /* the face buttons' layout, not a button */
     const uint32_t layout1 = p1 & CPS_PAD_DIAMOND, layout2 = p2 & CPS_PAD_DIAMOND;
@@ -165,18 +184,23 @@ uint32_t cps_pads_map(cps_pads_t *s, uint32_t p1, uint32_t p2, int buttons, int 
     if (p1 & CPS_PAD_SELECT)
         return in; /* a modifier combination, not game input */
     if (p2 & CPS_PAD_SELECT)
-        p2 = 0; /* the same on the second controller */
+        p2 = g2 = 0; /* the same on the second controller */
 
     const int rapid_phase = (s->frame & 4) != 0;
     if ((p1 & CPS_PAD_START) && !(p1 & CPS_PAD_A))
         in |= CPS_IN_START1;
     if ((p2 & CPS_PAD_START) || (p1 & CPS_PAD_START2))
         in |= CPS_IN_START2;
-    /* while START is held, A toggles the frame rate rather than plays */
+    /* while START is held, A toggles the frame rate rather than plays; by
+     * role, A may be another face button, so none of them plays */
+    if (p1 & CPS_PAD_START)
+    {
+        p1 &= ~(uint32_t)CPS_PAD_A;
+        g1 &= ~(uint32_t)(CPS_PAD_A | CPS_PAD_B | CPS_PAD_X | CPS_PAD_Y);
+    }
     unsigned dial_a, dial_b;
-    uint32_t a = player(((p1 & CPS_PAD_START) ? (p1 & ~(uint32_t)CPS_PAD_A) : p1) | layout1, buttons, controls,
-                        rapid_a, rapid_phase, &dial_a);
-    uint32_t b = player(p2 | layout2, buttons, controls, rapid_a, rapid_phase, &dial_b);
+    uint32_t a = player(p1 | layout1, g1, buttons, controls, rapid, rapid_phase, &dial_a);
+    uint32_t b = player(p2 | layout2, g2, buttons, controls, rapid, rapid_phase, &dial_b);
     /* the dial's counter counts up clockwise */
     if (dial_a & 1)
         in |= CPS_IN_DIAL1_DEC;
