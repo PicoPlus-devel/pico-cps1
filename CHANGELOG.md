@@ -20,6 +20,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 - **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
 - **Button layout.** A NES controller now uses B for button 1 (attack) and A for button 2 (jump). Controllers with four face buttons follow the new *Button Layout* setting, as in pico-infonesPlus. NES, the default, uses the bottom button for button 1, the right one for button 2 and the left one for button 3. SNES uses Y, B and A, as Super Ghouls'n Ghosts on the SNES (Mega Man: shoot, jump and change weapon). The Street Fighter games, the quiz games and Forgotten Worlds keep their layout. Rapid fire follows button 1 and is now called *Rapid Fire on B*.
 - **Game list.** Holding UP or DOWN for 1.5 seconds scrolls fast through the games until the button is released; LEFT and RIGHT do the same three games at a time.
+- **Volume.** *Fruit Jam Volume Control* in the settings menu is now called *Volume* and also sets the level of the Feather RP2350 with the TLV320DAC3100 and the audio jack of the Olimex RP2040-PICO-PC. A short tune plays while it is selected, so you can hear the level.
 
 ## v0.1
 
