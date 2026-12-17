@@ -1,5 +1,7 @@
 # pico-cps1
 
+**v0.2** adds support for the Adafruit Fruit Jam Touch Deck, a *Button Layout* setting and fast scrolling in the game list, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes copying a game into flash on boards other than the Fruit Jam.
+
 An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
 
 # General Info
