@@ -13,7 +13,10 @@
  * caller names the files it wants and where each goes (a callback).
  *
  * Without a destination the loader only probes: zip entries are taken from
- * the central directory, without inflating anything.
+ * the central directory, without inflating anything, and a loose file with the
+ * name and size of one of the set's files is taken for it, without reading it
+ * (its CRC is checked when it is loaded). Only loose files with other names
+ * are read for their CRC.
  *
  * The file system is reached through cps_io_t, so the same code runs on FatFs
  * on the board and on stdio in the host harness. Large buffers come from the
@@ -60,6 +63,30 @@ static void file_loaded(const job_t *j, int idx)
 
 #define CHUNK 4096 /* the read buffer */
 
+static int ends_with_ci(const char *s, const char *suffix)
+{
+    size_t n = strlen(s), m = strlen(suffix);
+    if (m > n)
+        return 0;
+    s += n - m;
+    for (size_t i = 0; i < m; i++)
+    {
+        char a = s[i], b = suffix[i];
+        if (a >= 'A' && a <= 'Z')
+            a += 'a' - 'A';
+        if (b >= 'A' && b <= 'Z')
+            b += 'a' - 'A';
+        if (a != b)
+            return 0;
+    }
+    return 1;
+}
+
+static int equals_ci(const char *a, const char *b)
+{
+    return strlen(a) == strlen(b) && ends_with_ci(a, b);
+}
+
 /* Index of a still-missing wanted file with this size and CRC, or -1. */
 static int wanted(const job_t *j, cps_files_t found, uint32_t size, uint32_t crc)
 {
@@ -67,6 +94,24 @@ static int wanted(const job_t *j, cps_files_t found, uint32_t size, uint32_t crc
         if ((j->want & BIT(i)) && !(found & BIT(i)) && j->s->files[i].size == size && j->s->files[i].crc == crc)
             return i;
     return -1;
+}
+
+/* Index of the still-missing wanted file with this name and size, or -1; also
+ * -1 when the set has files with this name and size but different contents
+ * (Strider's versions): their CRC tells them apart. */
+static int wanted_by_name(const job_t *j, cps_files_t found, const char *name, uint32_t size)
+{
+    int idx = -1;
+    for (int i = 0; i < j->s->nfiles; i++)
+    {
+        if (j->s->files[i].size != size || !equals_ci(j->s->files[i].name, name))
+            continue;
+        if (idx >= 0 && j->s->files[i].crc != j->s->files[idx].crc)
+            return -1;
+        if (idx < 0 || (found & BIT(idx)))
+            idx = i;
+    }
+    return idx >= 0 && (j->want & BIT(idx)) && !(found & BIT(idx)) ? idx : -1;
 }
 
 static int size_wanted(const job_t *j, uint32_t size)
@@ -124,30 +169,6 @@ static uint16_t le16(const uint8_t *p)
 static uint32_t le32(const uint8_t *p)
 {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
-static int ends_with_ci(const char *s, const char *suffix)
-{
-    size_t n = strlen(s), m = strlen(suffix);
-    if (m > n)
-        return 0;
-    s += n - m;
-    for (size_t i = 0; i < m; i++)
-    {
-        char a = s[i], b = suffix[i];
-        if (a >= 'A' && a <= 'Z')
-            a += 'a' - 'A';
-        if (b >= 'A' && b <= 'Z')
-            b += 'a' - 'A';
-        if (a != b)
-            return 0;
-    }
-    return 1;
-}
-
-static int equals_ci(const char *a, const char *b)
-{
-    return strlen(a) == strlen(b) && ends_with_ci(a, b);
 }
 
 /* ---------------------------------------------------------------------------
@@ -362,9 +383,15 @@ static cps_files_t load_zip(const job_t *j, const cps_io_t *io, const char *path
  * Loose files
  * ------------------------------------------------------------------------ */
 
-static cps_files_t load_loose(const job_t *j, const cps_io_t *io, const char *path, uint32_t size,
-                                cps_files_t found)
+static cps_files_t load_loose(const job_t *j, const cps_io_t *io, const char *path, const char *name, uint32_t size,
+                              cps_files_t found)
 {
+    if (!j->dest)
+    {
+        const int idx = wanted_by_name(j, found, name, size);
+        if (idx >= 0)
+            return found | BIT(idx); /* probe: the CRC is checked by the load */
+    }
     void *fh = io->open(io->ctx, path);
     if (!fh)
         return found;
@@ -430,11 +457,13 @@ typedef struct
     const job_t *j;
     candidate_t *list;
     int count;
+    int dirs; /* subfolders seen */
 } scan_t;
 
 static void scan_cb(void *arg, const char *name, uint32_t size, int is_dir)
 {
     scan_t *s = (scan_t *)arg;
+    s->dirs += is_dir != 0;
     if (is_dir || s->count >= MAX_CANDIDATES || strlen(name) >= MAX_NAME)
         return;
     int is_zip = ends_with_ci(name, ".zip");
@@ -478,11 +507,13 @@ static int is_set_zip(const cps_set_info_t *s, const char *name)
     return 0;
 }
 
-static cps_files_t scan_dir(const job_t *j, const cps_io_t *io, const char *dir, cps_files_t found)
+/* *dirs (NULL: not asked for): the number of subfolders in dir */
+static cps_files_t scan_dir(const job_t *j, const cps_io_t *io, const char *dir, cps_files_t found, int *dirs)
 {
     scan_t sc;
     sc.j = j;
     sc.count = 0;
+    sc.dirs = 0;
     sc.list = (candidate_t *)tmp_alloc(io, sizeof(candidate_t) * MAX_CANDIDATES);
     if (!sc.list)
         return found;
@@ -491,6 +522,8 @@ static cps_files_t scan_dir(const job_t *j, const cps_io_t *io, const char *dir,
         tmp_free(io, sc.list);
         return found;
     }
+    if (dirs)
+        *dirs = sc.dirs;
 
     char path[MAX_NAME * 2 + 64];
     /* pass 0: the set's own zips, pass 1: other zips, pass 2: loose files */
@@ -505,7 +538,7 @@ static cps_files_t scan_dir(const job_t *j, const cps_io_t *io, const char *dir,
             join(path, sizeof(path), dir, c->name);
             if (!path[0])
                 continue;
-            found = c->is_zip ? load_zip(j, io, path, found) : load_loose(j, io, path, c->size, found);
+            found = c->is_zip ? load_zip(j, io, path, found) : load_loose(j, io, path, c->name, c->size, found);
         }
     }
 
@@ -515,15 +548,18 @@ static cps_files_t scan_dir(const job_t *j, const cps_io_t *io, const char *dir,
 
 static cps_files_t run(const job_t *j, const cps_io_t *io, const char *dir)
 {
-    cps_files_t found = scan_dir(j, io, dir, 0);
+    int dirs = 0;
+    cps_files_t found = scan_dir(j, io, dir, 0, &dirs);
     /* Unzipping a set commonly puts its files in a folder named after it, and
      * a merged set's clone files in folders named after the clones. */
+    if (!dirs)
+        return found & j->want;
     char sub[160];
     if ((found & j->want) != j->want)
     {
         join(sub, sizeof(sub), dir, j->s->mameset);
         if (sub[0])
-            found = scan_dir(j, io, sub, found);
+            found = scan_dir(j, io, sub, found, NULL);
     }
     for (int v = 0; v < j->s->nvariants && (found & j->want) != j->want; v++)
     {
@@ -531,7 +567,7 @@ static cps_files_t run(const job_t *j, const cps_io_t *io, const char *dir)
             continue;
         join(sub, sizeof(sub), dir, j->s->variant_set[v]);
         if (sub[0])
-            found = scan_dir(j, io, sub, found);
+            found = scan_dir(j, io, sub, found, NULL);
         /* and below the set's folder, as an unzipped merged set has them */
         char sub2[200];
         join(sub2, sizeof(sub2), dir, j->s->mameset);
@@ -539,7 +575,7 @@ static cps_files_t run(const job_t *j, const cps_io_t *io, const char *dir)
         {
             join(sub, sizeof(sub), sub2, j->s->variant_set[v]);
             if (sub[0])
-                found = scan_dir(j, io, sub, found);
+                found = scan_dir(j, io, sub, found, NULL);
         }
     }
     return found & j->want;

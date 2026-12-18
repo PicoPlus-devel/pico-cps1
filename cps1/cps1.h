@@ -322,7 +322,8 @@ int cps_variant_nearest(cps_set_id_t set, cps_files_t found);
 
 /* The mask of the set's files present in dir (and dir/<mameset>, and
  * dir/<variant set> for an unzipped merged set), from the zip directories and
- * the CRCs of loose files, without loading anything. */
+ * the names and sizes of loose files, without loading anything. A loose file
+ * with another name is read for its CRC. */
 cps_files_t cps_probe(cps_set_id_t set, const cps_io_t *io, const char *dir);
 
 /* The ROM loader: loads the files in `want` from dir, each to dest(arg, i)

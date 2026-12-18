@@ -1,6 +1,6 @@
 # pico-cps1
 
-**v0.2** adds support for the Adafruit Fruit Jam Touch Deck, a *Button Layout* setting and fast scrolling in the game list, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes copying a game into flash on boards other than the Fruit Jam.
+**v0.2** shortens the startup with unzipped ROM sets, adds support for the Adafruit Fruit Jam Touch Deck, a *Button Layout* setting and fast scrolling in the game list, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes copying a game into flash on boards other than the Fruit Jam.
 
 An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
 
@@ -17,11 +17,12 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 
 ## v0.2
 
+- **Faster startup.** With unzipped ROM sets on the SD card, as updateAll installs them, it could take minutes before the list of games appeared. The files are no longer read in full at startup.
 - **Copying a game into flash.** On boards other than the Fruit Jam, such as a Pimoroni Pico Plus 2, copying a game into flash could stop the board once the copy passed the first 4 MB of flash. This is fixed.
 - **Adafruit Fruit Jam Touch Deck.** The games now run on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor, with sound from the speaker or the headphone jack of the Fruit Jam. *Tate mode* works with the Fruit Jam turned on its side. See [Fruit Jam Touch Deck](https://github.com/PicoPlus-devel/pico-cps1#fruit-jam-touch-deck) in the readme.
 - **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
 - **Button layout.** A NES controller now uses B for button 1 (attack) and A for button 2 (jump). Controllers with four face buttons follow the new *Button Layout* setting, as in pico-infonesPlus. NES, the default, uses the bottom button for button 1, the right one for button 2 and the left one for button 3. SNES uses Y, B and A, as Super Ghouls'n Ghosts on the SNES (Mega Man: shoot, jump and change weapon). The Street Fighter games, the quiz games and Forgotten Worlds keep their layout. Rapid fire follows button 1 and is now called *Rapid Fire on B*.
-- **Game list.** Holding UP or DOWN for 1.5 seconds scrolls fast through the games until the button is released; LEFT and RIGHT do the same three games at a time.
+- **Game list.** Holding UP or DOWN for 1.5 seconds scrolls fast through the games until the button is released; LEFT and RIGHT do the same three games at a time. The game played last no longer starts by itself after ten seconds: the list waits until you choose a game.
 - **Volume.** *Fruit Jam Volume Control* in the settings menu is now called *Volume* and also sets the level of the Feather RP2350 with the TLV320DAC3100 and the audio jack of the Olimex RP2040-PICO-PC. A short tune plays while it is selected, so you can hear the level.
 
 ## v0.1
