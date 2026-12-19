@@ -40,6 +40,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 - The carousel lists the games in alphabetical order, and a loading screen with a progress bar shows while a game loads.
 - The games also run from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), including its attract mode.
 
+<a name="downloads___"></a>
 ## Downloads by configuration
 
 The ROM set installer for Windows: [updateAll.exe](https://github.com/PicoPlus-devel/pico-cps1/releases/latest/download/updateAll.exe)
