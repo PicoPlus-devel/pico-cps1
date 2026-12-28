@@ -675,7 +675,7 @@ static void probeSets()
 // GAMESAVEDIR/CPS1/<folder>.DIP, with a line per variant,
 // "ghouls=ff fd ff": DSWA, DSWB and DSWC, in hex, and the 68000's speed
 // for the set, "speed=arcade" or "speed=fast" (cps_set_fast_cpu; the last
-// row). Saving a change restarts the game, which then sees the switches
+// row). A change restarts the game, which then sees the switches
 // from its start.
 // ---------------------------------------------------------------------------
 static void dipPath(char *buf, size_t n, int set)
@@ -965,7 +965,7 @@ static void startDips(int set, int variant)
             dipOptions[k] = {dips[k].label, dips[k].help, dips[k].count, dips[k].names,
                              cps_dip_choice(&dips[k], defaults), dipGets[k], dipSets[k]};
     }
-    dipOptions[menuDips] = {"68000 speed", "68000 speed. Saving restarts game", 2, speedNames,
+    dipOptions[menuDips] = {"68000 speed", "68000 speed. A change restarts the game", 2, speedNames,
                             (cps_sets[set].controls & CPS_CTRL_ARCADE_CPU) ? 0 : 1, speedGet, speedSet};
     int rows = menuDips + 1;
     if (cps_backup_bytes() && rows < MENU_MAX_EMULATOR_OPTIONS)
@@ -973,7 +973,7 @@ static void startDips(int set, int variant)
                                                ? "The game's own settings (battery RAM)"
                                                : "The game's own settings (EEPROM)",
                               2, testNames, 0, testGet, testSet};
-    menuSetEmulatorOptions(dipOptions, rows);
+    menuSetEmulatorOptions(dipOptions, rows, (2u << menuDips) - 1); // the switches and the speed restart the game
     cps_set_dips(dipPorts);
 }
 
