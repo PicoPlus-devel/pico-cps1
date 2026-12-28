@@ -1,6 +1,6 @@
 # pico-cps1
 
-**v0.2** shortens the startup with unzipped ROM sets, adds support for the Adafruit Fruit Jam Touch Deck, a *Button Layout* setting and fast scrolling in the game list, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes copying a game into flash on boards other than the Fruit Jam.
+**v0.3** adds a graphical menu, with a new look for the game list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
 
@@ -15,6 +15,17 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 
 # Changelog
 
+## v0.3
+
+- **Game list.** The list of games has a new look, with larger titles, a frame around the selected game and the number of games. A or Start starts a game, and Select now opens the settings, as in the other emulators. During a game, Select+Start still opens them. The screen shows the buttons with the names on your controller, such as O on a DualShock 4.
+- **Settings.** The settings open in a panel, and the game stays visible behind it. The DIP switches and other options of the game have a group of their own. The controller test and USB drive mode have a new look as well, and *System info* shows the version, the board and the free space.
+- **Themes.** Choose Dark, Light or NES grey with *Theme* in the settings menu.
+- **Splash screen.** A new splash screen, with a short 8-bit tune and a small firework. *Startup tune* in the settings menu turns it off.
+- **Button clicks.** With *Button clicks* in the settings menu, a short click is heard when a button is pressed in the menu. It is off by default.
+- **Loading.** The screens shown while a game loads or is copied into flash have a new look.
+
+See [Graphical menu](https://github.com/PicoPlus-devel/pico-cps1#graphical-menu).
+
 ## v0.2
 
 - **Faster startup.** With unzipped ROM sets on the SD card, as updateAll installs them, it could take minutes before the list of games appeared. The files are no longer read in full at startup.
@@ -25,20 +36,9 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 - **Game list.** Holding UP or DOWN for 1.5 seconds scrolls fast through the games until the button is released; LEFT and RIGHT do the same three games at a time. The game played last no longer starts by itself after ten seconds: the list waits until you choose a game.
 - **Volume.** *Fruit Jam Volume Control* in the settings menu is now called *Volume* and also sets the level of the Feather RP2350 with the TLV320DAC3100 and the audio jack of the Olimex RP2040-PICO-PC. A short tune plays while it is selected, so you can hear the level.
 
-## v0.1
+## previous changes
 
-- First release, with 36 games from MAME's ROM sets, each in its main versions, with music and sound effects: *Ghouls'n Ghosts*, *Strider*, *Forgotten Worlds*, *Dynasty Wars*, *Willow*, *U.N. Squadron*, *Final Fight*, *Magic Sword*, *Mega Twins*, *Nemo*, *Carrier Air Wing*, *Three Wonders*, *The King of Dragons*, *Captain Commando*, *Knights of the Round*, *1941: Counter Attack*, *Mercs*, *Varth*, *Street Fighter II: The World Warrior*, *Street Fighter II': Champion Edition*, *Street Fighter II': Hyper Fighting*, *Mega Man: The Power Battle*, *Street Fighter Zero* (CPS Changer), and the QSound games *Warriors of Fate*, *Cadillacs and Dinosaurs*, *The Punisher*, *Saturday Night Slam Masters*, *Muscle Bomber Duo* and *Tenchi wo Kurau II* (CPS Changer), the quiz games *Quiz & Dragons*, *Capcom World 2* and *Quiz Tonosama no Yabou 2*, and *Pokonyan! Balloon*, *Gulun.Pa!* (prototype), *Pang! 3* and *Ganbare! Marine Kun*. The QSound games also need MAME's `qsound.zip` next to their zip.
-- One binary for all games: the games found on the SD card are shown in a carousel with the title screen of each game, and the game played last starts after ten seconds. In pico-bootLoader's attract mode the carousel runs on to the game that is about to start.
-- The full 384-pixel-wide picture of the arcade board, stretched to the width of the screen.
-- The vertical games (*1941*, *Mercs*, *Varth*) are shown upright. *Tate mode* in the settings menu shows them for a monitor turned on its side.
-- Two players, each with a controller. Button 1 is the left or right face button, button 2 the bottom or top one. In *Forgotten Worlds* the left and right face buttons turn the aim and the others fire. The Street Fighter games have six buttons, laid out as on the SNES (punches on Y, X and L, kicks on B, A and R), or on the two rows of a Mega Drive pad with six buttons. In *Mega Man* the shoulder buttons change the weapon. The quiz games have four answer buttons, the four face buttons clockwise from the left.
-- Eight games are too large for PSRAM alone (*Street Fighter II': Champion Edition* and *Hyper Fighting*, *Mega Man*, *Street Fighter Zero*, *Cadillacs and Dinosaurs*, *The Punisher*, *Saturday Night Slam Masters* and *Muscle Bomber Duo*): part of their data is copied into the board's flash memory when the game is started for the first time, which takes about 8 seconds, or 35 to 45 seconds for the games that copy their graphics, after which the board restarts. Those that copy their graphics need a board with 16 MB of flash.
-- When a stage is set up, and in the busiest parts of the vertical games, every other picture can be drawn, so the game and its sound keep their full speed.
-- The DIP switches of each game can be changed in the settings menu. Saving a change restarts the game.
-- The settings menu also sets the 68000's speed per game: *Fast* (the default; *Arcade* for *Capcom World 2*) keeps the busiest scenes at full speed, *Arcade* lets them slow down as on the arcade board.
-- The settings of the QSound games, *Pang! 3* and *Ganbare! Marine Kun* are changed in their own test menu, which the settings menu opens; they are saved on the SD card.
-- The carousel lists the games in alphabetical order, and a loading screen with a progress bar shows while a game loads.
-- The games also run from [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader), including its attract mode.
+See [HISTORY.md](https://github.com/PicoPlus-devel/pico-cps1/blob/main/HISTORY.md)
 
 <a name="downloads___"></a>
 ## Downloads by configuration
