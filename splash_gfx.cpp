@@ -18,6 +18,7 @@ void splashPage(MenuGfx::Splash &page)
         {nullptr, "@adafruit"},
     };
     page.picture = &splashPicture;
+    page.clip = &splashPictureClip;
     page.title = "Pico-CPS1";
     page.subtitle = "Capcom CPS1 arcade games";
     page.credits = credits;
