@@ -24,6 +24,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 - **Splash screen.** A new splash screen, with a game playing on the arcade cabinet, a short 8-bit tune and a small firework. *Startup tune* in the settings menu turns it off.
 - **Button clicks.** With *Button clicks* in the settings menu, a short click is heard when a button is pressed in the menu. It is off by default.
 - **Loading.** The screens shown while a game loads or is copied into flash have a new look.
+- **SD card.** When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
 
 See [Graphical menu](https://github.com/PicoPlus-devel/pico-cps1#graphical-menu).
 
