@@ -17,6 +17,8 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 
 ## v0.3
 
+<img src="https://github.com/PicoPlus-devel/pico-cps1/raw/main/docs/screenshots/menu.png" alt="The splash screen, the game list, the settings over a running game and the list in the Light theme">
+
 - **Game list.** The list of games has a new look, with larger titles, a frame around the selected game and the number of games. A or Start starts a game, and Select now opens the settings, as in the other emulators. During a game, Select+Start still opens them. The screen shows the buttons with the names on your controller, such as O on a DualShock 4.
 - **Compact game list.** Turn off *Pictures in list* in the settings menu to see only the names, 17 games at a time.
 - **Settings.** The settings open in a panel, and the game stays visible behind it. The DIP switches and other options of the game have a group of their own. The controller test and USB drive mode have a new look as well, and *System info* shows the version, the board and the free space. Changes are saved when the settings are closed, and the menu asks first when a change restarts the game.
