@@ -1,6 +1,6 @@
 # pico-cps1
 
-**v0.3** adds a graphical menu, with a new look for the game list, settings that open over the running game, three color themes and a splash screen with a tune.
+**v1.0** adds a graphical menu, with a new look for the game list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck. It runs 36 CPS1 games, from Ghouls'n Ghosts to Ganbare! Marine Kun, the QSound games and the quiz games among them.
 
@@ -15,7 +15,7 @@ An emulator of Capcom's CPS1 arcade board, for RP2350 boards with HDMI output. B
 
 # Changelog
 
-## v0.3
+## v1.0
 
 <img src="https://github.com/PicoPlus-devel/pico-cps1/raw/main/docs/screenshots/menu.png" alt="The splash screen, the game list, the settings over a running game and the list with another game selected">
 
