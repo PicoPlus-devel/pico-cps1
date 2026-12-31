@@ -322,7 +322,7 @@ def main():
                     vals = tuple(v for v, t in settings)
                     nn = dipnames.setdefault(names, "dipn_%d" % len(dipnames))
                     nv = dipvalues.setdefault(vals, "dipv_%d" % len(dipvalues))
-                    lines.append('    {%s, %s ". Saving restarts game", CPS_DIP_%s, 0x%02x, %d, %s, %s},' %
+                    lines.append('    {%s, %s ". Restarts the game", CPS_DIP_%s, 0x%02x, %d, %s, %s},' %
                                  (c_str(label), c_str(label), port, mask, len(settings), nn, nv))
                 diptables[tname] = lines
             vd.append("    {%s, %d, {0x%02x, 0x%02x, 0x%02x}}," % (tname, len(diptables[tname]), val["DSWA"],
